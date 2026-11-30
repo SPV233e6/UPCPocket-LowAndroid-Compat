@@ -16,13 +16,13 @@ ADR 是架构决策记录。我把影响依赖边界、数据兼容或信任链�
 
 ## iPhone 上把课表带进静态网页
 
-来自 Lycoris 的 PR #16 提供了 PWA 的基础。最终整合进 `web/` 的版本选择了静态 HTTPS 部署，Service Worker 缓存应用外壳，课表、待办和专注记录放在浏览器的 IndexedDB。本机专注计时可以恢复，结束时用一次读写事务归档会话。图书馆和空闲教室等学校业务由用户打开官方页面办理。这样一来，网页端能把日常工具放到 iPhone 主屏幕，学校继续掌握自己的登录和会话，项目也省下代登录和云端存储。 [网页版贡献 PR](https://github.com/dlam12138/UPCPocket/pull/16) · [静态 PWA ADR 008](../adr/008-ios-pwa-local-data-and-school-links.md) · [Apple 添加到主屏幕指南](https://support.apple.com/guide/iphone/iphea86e5236/ios)
+来自 Lycoris 的 PR #16 提供了 PWA 的基础。最终整合进 `web/` 的版本选择了静态 HTTPS 部署，Service Worker 缓存应用外壳，课表、待办和专注记录放在浏览器的 IndexedDB。本机专注计时可以恢复，结束时用一次读写事务归档会话。图书馆和空闲教室等学校业务由用户打开官方页面办理。这样一来，网页端能把日常工具放到 iPhone 主屏幕，学校继续掌握自己的登录和会话，项目也省下代登录和云端存储。 [网页版贡献 PR](https://github.com/dlam12138/UPCPocket/pull/16) · [静态 PWA ADR 008](https://github.com/dlam12138/UPCPocket/blob/v2.1.1/docs/adr/008-ios-pwa-local-data-and-school-links.md) · [Apple 添加到主屏幕指南](https://support.apple.com/guide/iphone/iphea86e5236/ios)
 
 ![静态网页版课表和专注两个手机尺寸预览](figures/05-web-timetable-and-focus.webp)
 
 *图 2　从仓库 `web/` 生成的移动尺寸浏览器预览，课程为合成示例。*
 
-最费心的是课表怎么进来。Pocket 和学校页面是不同来源，跨站读取与会话访问受浏览器规则和校方授权约束。Safari 标签页和主屏幕网页 App 在这个流程里各有自己的本机记录。我选择让用户在已经登录的学校课表页主动运行 Safari 书签脚本，看过预览并确认后导出整学期 JSON。再回到自己日常使用的 Pocket，通过粘贴或选文件导入。页面检查学期、完整的教学周、日期和课程字段，全部通过后才替换该学期快照。调课后可以重新导入，`.ics` 则供临时预览。 [课表导入 ADR 009](../adr/009-web-semester-timetable-import.md) · [HTML 同源规则](https://html.spec.whatwg.org/multipage/browsers.html#origins) · [WebKit 存储说明](https://webkit.org/blog/14787/webkit-features-in-safari-17-2/)
+最费心的是课表怎么进来。Pocket 和学校页面是不同来源，跨站读取与会话访问受浏览器规则和校方授权约束。Safari 标签页和主屏幕网页 App 在这个流程里各有自己的本机记录。我选择让用户在已经登录的学校课表页主动运行 Safari 书签脚本，看过预览并确认后导出整学期 JSON。再回到自己日常使用的 Pocket，通过粘贴或选文件导入。页面检查学期、完整的教学周、日期和课程字段，全部通过后才替换该学期快照。调课后可以重新导入，`.ics` 则供临时预览。 [课表导入 ADR 009](https://github.com/dlam12138/UPCPocket/blob/v2.1.1/docs/adr/009-web-semester-timetable-import.md) · [HTML 同源规则](https://html.spec.whatwg.org/multipage/browsers.html#origins) · [WebKit 存储说明](https://webkit.org/blog/14787/webkit-features-in-safari-17-2/)
 
 ## 给 AI 的任务先写清边界
 

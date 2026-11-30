@@ -12,9 +12,9 @@
 
 ## 2026-11-23 · iOS 静态网页版整合（不属于应用发版）
 
-- 从 PR [#16](https://github.com/dlam12138/UPCPocket/pull/16)（作者 Lycoris）整合独立的静态 PWA 到 [`web/`](../web/)，只保留应用外壳、Safari 书签与 V3 学期课表导入、`.ics` 临时预览、待办、专注和离线缓存。图书馆（唐岛湾、古镇口东区、求是）、空闲教室、学校校历和 e站通改为固定学校官方入口。
+- 从 PR [#16](https://github.com/dlam12138/UPCPocket/pull/16)（作者 Lycoris）整合独立的静态 PWA 到 [`web/`](https://github.com/dlam12138/UPCPocket/tree/v2.1.1/web)，只保留应用外壳、Safari 书签与 V3 学期课表导入、`.ics` 临时预览、待办、专注和离线缓存。图书馆（唐岛湾、古镇口东区、求是）、空闲教室、学校校历和 e站通改为固定学校官方入口。
 - 站内登录、站内预约、`server/`、`deploy/`、代登录服务与相关加密脚本不进入本版；`web/` 不请求 `/api/config`、`/api/calendar` 或其它后端接口。保留原设计、官方地址、浏览器数据约定、第三方 ical.js 及其 MPL-2.0 许可证。
-- 同步 [README](../README.md)、[架构](../ARCHITECTURE.md)、[内部契约](../API.md) 的 Web 本机导入契约、[隐私说明](PRIVACY.md)与[文档索引](README.md)，新增 [ADR 008](adr/008-ios-pwa-local-data-and-school-links.md)、[ADR 009](adr/009-web-semester-timetable-import.md)与 [iOS 网页版](web.md)。保留 Android 2.1.0 开发内容与 [ADR 007](adr/007-offline-campus-navigation.md)。
+- 同步 [README](../README.md)、[架构](../ARCHITECTURE.md)、[内部契约](../API.md) 的 Web 本机导入契约、[隐私说明](PRIVACY.md)与[文档索引](README.md)，新增 [ADR 008](https://github.com/dlam12138/UPCPocket/blob/v2.1.1/docs/adr/008-ios-pwa-local-data-and-school-links.md)、[ADR 009](https://github.com/dlam12138/UPCPocket/blob/v2.1.1/docs/adr/009-web-semester-timetable-import.md)与 [iOS 网页版](https://github.com/dlam12138/UPCPocket/blob/v2.1.1/docs/web.md)。保留 Android 2.1.0 开发内容与 [ADR 007](adr/007-offline-campus-navigation.md)。
 - 本轮实际执行：源码、静态资源引用、相对链接与差异核查。未构建、未运行单元测试或浏览器、未访问学校服务，也未验证真机安装与离线行为。不改变 Android 行为，不新增应用版本。
 
 ## 2.1.0 · 正式发布 · 2026-11-23
@@ -78,7 +78,7 @@
 - 校园卡组件在存在组件时每 30 分钟、联网条件下读取本人余额，首次添加安排一次读取；移除最后一个组件停止周期，账号和缓存代次隔离继续生效。
 - 删除课表与校园卡组件刷新键，保留整卡导航；电量沿用现有手动刷新。校园卡页面和组件主金额统一为卡内余额加过渡余额的总额，小字显示过渡余额。
 - 系统后台限制可能延迟更新；未同步、未缓存、离线和失败保留历史值继续真实表达。版本仍为 2.0.7 / 28，最终小组件候选已通过用户验收，正式包沿用其原字节；开发侧实际验证和未验证边界保留于 [开发记录](releases/2.0.7-development.md)。
-- README、[更新公告](releases/2.0.7-notice.md)与[合并推广公告](releases/2.0.6-2.0.7-promotion.md)增加对或许是小鸡、讨厌星期四两位同学的意见反馈及调试支持致谢。公告审核后推送 `main`/`v2.0.7`，上海时间 17:37:08 正式公开并设为 latest；六附件沿用已验收 APK 和旧更新文件原字节。详见[正式记录](releases/2.0.7.md)。
+- README、[更新公告](releases/2.0.7-notice.md)与[合并推广公告](https://github.com/dlam12138/UPCPocket/blob/v2.1.1/docs/releases/2.0.6-2.0.7-promotion.md)增加对或许是小鸡、讨厌星期四两位同学的意见反馈及调试支持致谢。公告审核后推送 `main`/`v2.0.7`，上海时间 17:37:08 正式公开并设为 latest；六附件沿用已验收 APK 和旧更新文件原字节。详见[正式记录](releases/2.0.7.md)。
 
 ## 2026-11-16 · Agent 文档体系（不属于应用发版）
 

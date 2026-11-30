@@ -21,7 +21,6 @@ M0–M5 文档保留各阶段的实施、真实证据与当时限制；其中“
 | [校内后端建设计划书](design/campus-backend-pilot-plan.md) | 现有校园接口不变，校方托管加密账密并代发请求的安全架构、运维分工、验收与阶段一工程进度 |
 | [校内后端工程说明](../backend/README.md) | 独立 `backend/`（Spring Boot + PostgreSQL）阶段一账密托管与会话核心服务、构建部署与 [OpenAPI 契约](../backend/openapi.yaml) |
 | [校方收编与推广潜在问题清单](design/campus-adoption-risk-checklist.md) | 高危风险、校园高峰与老系统保护、合规分发、客服分流及毕业交接排查清单 |
-| [iOS 网页版（静态 PWA）](web.md) | 静态站点范围、本机数据、Safari 安装与离线、学期课表导入和学校官方入口 |
 | [UPC Pocket 技术系列](articles/README.md) | 架构、安全、校园协议、离线地图和工程治理五篇开发故事 |
 | [2.1.1 更新计划](design/2.1.1-update-plan.md) | 卡片拖动与自定义背景的合入情况，待办原位勾选与排序、今明课表组件、个人日程、首页纪念日、成绩与学分、古镇口卓越楼平面图和「仅看课程」的开发进度、备忘录预研及待修缺陷登记 |
 | [2.1.0 正式发布](releases/2.1.0.md) | 正式 APK、附件校验、两条更新线路和定向验收 |
@@ -42,11 +41,11 @@ M0–M5 文档保留各阶段的实施、真实证据与当时限制；其中“
 | [2.0.8 官方校历查看调研](design/2.0.8-academic-calendar.md) | 教务处公开校历、固定栏目外链、首页/目录入口及验证边界 |
 | [2.0.7 发布记录](releases/2.0.7.md) | 用户验收、原字节安装包、六附件公开发布与两条更新线路 |
 | [2.0.7 更新公告](releases/2.0.7-notice.md) | 小组件自动更新、总余额、校园卡连接修复及两位同学的致谢 |
-| [2.0.6–2.0.7 合并推广公告](releases/2.0.6-2.0.7-promotion.md) | 合并两次更新的推广正文、致谢与 2.0.7 下载链接 |
+| [2.0.6–2.0.7 合并推广公告](https://github.com/dlam12138/UPCPocket/blob/v2.1.1/docs/releases/2.0.6-2.0.7-promotion.md) | 合并两次更新的推广正文、致谢与 2.0.7 下载链接 |
 | [2.0.7 开发记录](releases/2.0.7-development.md) | 两部分开发、各轮验证与候选产物的完整历史及验收边界 |
 | [2.0.6 发布记录](releases/2.0.6.md) | 用户验收、原字节签名包、正式公开与附件核对记录 |
 | [2.0.6 更新公告](releases/2.0.6-notice.md) | 可转发文案、GitHub/gh-proxy 下载和更新说明 |
-| [2.0.6 推广截图](images/2.0.6/promo/README.md) | 真实页面的合成数据演示与图片范围 |
+| [2.0.6 推广截图](https://github.com/dlam12138/UPCPocket/blob/v2.1.1/docs/images/2.0.6/promo/README.md) | 真实页面的合成数据演示与图片范围 |
 | [2.0.6 界面与交互工程方案](design/2.0.6-ui-refresh.md) | A+B 设计方向、今日课程迁移、空闲教室重排、设置/账号、动效与验收清单 |
 | [2.0.6 开发与验收记录](releases/2.0.6-development.md) | 首批界面的实施、实际构建/测试证据与历史边界 |
 | [2.0.6 校园卡充值集成](releases/2.0.6-card-recharge.md) | PR #5 增量、单按钮微信充值、待查防重及 candidate4 验证 |
