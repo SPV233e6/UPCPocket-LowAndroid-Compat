@@ -17,4 +17,4 @@
 `auto_auth/providers/service_portal.py`、`auto_auth/cas.py` 和 `tests/test_service_portal_*.py`。
 Android `:feature:service-portal` 保留事项目录/指南、本人待处理与在办的只读读取和相关解析语义；
 CAS 认证由 Kotlin `:core:upc-auth` 适配，不嵌入 Python/MCP、Windows DPAPI 或上游持久化层。
-业务结果只在内存中保留。e站通模块 44 项测试通过，相关认证/图书馆/宿主测试及独立审查已完成；实际签名 Release 中已核对两份独立 MIT 许可资源。最终签名包已在 Android 验证公开目录、指南、无结果搜索与本地分页；真实 CAS、验证码和本人队列未验证。实际范围见 [2.0.5 开发记录](../releases/2.0.5-development.md)。
+业务结果只在内存中保留。e站通模块 44 项测试通过，相关认证/图书馆/宿主测试及独立审查已完成；实际签名 Release 中已核对两份独立 MIT 许可资源。最终签名包已在 Android 验证公开目录、指南、无结果搜索与本地分页；真实 CAS、验证码和本人队列未验证。实际范围见 [2.0.5 开发记录](https://github.com/SPV233e6/UPCPocket-LowAndroid-Compat/blob/f34f0640d4ce72634e614510622db0bb99956144/docs/releases/2.0.5-development.md)。
