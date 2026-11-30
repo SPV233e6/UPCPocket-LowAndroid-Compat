@@ -3,6 +3,7 @@ package com.upcpocket.app.widget
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.content.Intent
 import android.widget.RemoteViews
 import com.upcpocket.app.core.AppGraph
@@ -56,7 +57,12 @@ class TodoWidgetCompleteReceiver : BroadcastReceiver() {
         if (!WidgetIntents.isTodoCompletionAction(intent.action)) return null
         if (intent.`package` != context.packageName) return null
         if (intent.component != ComponentName(context, TodoWidgetCompleteReceiver::class.java)) return null
-        if (!intent.getBooleanExtra(RemoteViews.EXTRA_CHECKED, false)) return null
+        val checkedExtra = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RemoteViews.EXTRA_CHECKED
+        } else {
+            WidgetIntents.EXTRA_LEGACY_COMPLETE
+        }
+        if (!intent.getBooleanExtra(checkedExtra, false)) return null
 
         val uri = intent.data ?: return null
         if (uri.scheme != URI_SCHEME || uri.authority != URI_AUTHORITY ||

@@ -1,5 +1,6 @@
 package com.upcpocket.app.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -10,6 +11,8 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -145,10 +148,12 @@ fun rememberAppColorScheme(
             ThemePreset.CUSTOM -> resolvedCustomSeed
             else -> preset.seedArgb
         }
-        if (seed == null) {
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        } else {
-            MaterialYouScheme.fromSeed(seedArgb = seed, dark = dark, variant = variant)
+        when {
+            seed != null -> MaterialYouScheme.fromSeed(seedArgb = seed, dark = dark, variant = variant)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+                if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            dark -> darkColorScheme()
+            else -> lightColorScheme()
         }
     }
 }

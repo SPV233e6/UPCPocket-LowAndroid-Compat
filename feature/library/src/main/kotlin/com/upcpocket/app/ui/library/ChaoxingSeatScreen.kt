@@ -2,6 +2,7 @@ package com.upcpocket.app.ui.library
 
 import android.content.Intent
 import android.net.Uri
+import androidx.core.view.WindowCompat
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -468,12 +469,15 @@ internal fun ChaoxingSeatDetailContent(
     DisposableEffect(view, lightBars) {
         val activity = generateSequence(view.context) { (it as? android.content.ContextWrapper)?.baseContext }
             .filterIsInstance<android.app.Activity>().firstOrNull()
-        val controller = activity?.window?.insetsController
-        val previous = controller?.systemBarsAppearance ?: 0
-        val mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-            android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        controller?.setSystemBarsAppearance(if (lightBars) mask else 0, mask)
-        onDispose { controller?.setSystemBarsAppearance(previous, mask) }
+        val controller = activity?.window?.let { WindowCompat.getInsetsController(it, view) }
+        val previousStatus = controller?.isAppearanceLightStatusBars ?: false
+        val previousNavigation = controller?.isAppearanceLightNavigationBars ?: false
+        controller?.isAppearanceLightStatusBars = lightBars
+        controller?.isAppearanceLightNavigationBars = lightBars
+        onDispose {
+            controller?.isAppearanceLightStatusBars = previousStatus
+            controller?.isAppearanceLightNavigationBars = previousNavigation
+        }
     }
     BackHandler(onBack = onExit)
     var timePart by remember { mutableStateOf<String?>(null) }

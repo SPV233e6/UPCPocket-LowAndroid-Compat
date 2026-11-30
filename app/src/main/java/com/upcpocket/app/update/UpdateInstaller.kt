@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -74,12 +75,13 @@ class UpdateInstaller(
                 file.inputStream().use { input -> input.copyTo(output) }
                 output.flush()
             }
+            val mutableFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
             val callback = PendingIntent.getBroadcast(
                 context,
                 sessionId,
                 Intent(context, UpdateInstallReceiver::class.java)
                     .setAction(ACTION_INSTALL_STATUS),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                PendingIntent.FLAG_UPDATE_CURRENT or mutableFlag,
             )
             session.commit(callback.intentSender)
             InstallAction.Started

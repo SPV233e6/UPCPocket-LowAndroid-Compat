@@ -2,6 +2,7 @@ package com.upcpocket.app.todo
 
 import android.app.PendingIntent
 import android.content.Context
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import com.upcpocket.app.designsystem.WidgetAppearance
@@ -55,7 +56,7 @@ data class TodoWidgetActions(
     val openTodo: PendingIntent,
     val createTask: PendingIntent,
     val openTask: (taskId: String) -> PendingIntent,
-    /** Must be a bounded mutable PI so the host can read RemoteViews.EXTRA_CHECKED. */
+    /** Binds a revision-specific completion action to the displayed row. */
     val changeCompleted: (taskId: String, revision: Int) -> PendingIntent,
 )
 
@@ -82,9 +83,8 @@ class TodoWidgetRenderer(private val context: Context) {
         setTextColor(views, R.id.widget_todo_title, DesignSystemR.color.widget_primary, appearance)
         setTextColor(views, R.id.widget_todo_count, DesignSystemR.color.widget_secondary, appearance)
         if (appearance == WidgetAppearance.FROSTED_GLASS) {
-            views.setColorStateList(
-                R.id.widget_todo_create,
-                "setTextColor",
+            WidgetRenderSupport.setTextColor(
+                context, views, R.id.widget_todo_create,
                 DesignSystemR.color.widget_frosted_accent,
             )
         }
@@ -123,6 +123,7 @@ class TodoWidgetRenderer(private val context: Context) {
         }
         if (state != null) {
             WidgetRenderSupport.setMeta(
+                context = context,
                 views = views,
                 viewId = R.id.widget_todo_status,
                 text = context.getString(state.textRes),
@@ -175,24 +176,21 @@ class TodoWidgetRenderer(private val context: Context) {
         views.setOnClickPendingIntent(row.containerId, actions.openTask(task.id))
         views.setTextViewText(row.titleId, task.title)
         setTextColor(views, row.titleId, DesignSystemR.color.widget_primary, appearance)
-        views.setCompoundButtonChecked(row.checkId, task.completed)
-        if (appearance == WidgetAppearance.FROSTED_GLASS) {
-            views.setColorStateList(
-                row.checkId,
-                "setButtonTintList",
-                DesignSystemR.color.widget_frosted_accent,
-            )
-        }
         views.setContentDescription(
             row.checkId,
             context.getString(R.string.widget_todo_check_description, task.title),
         )
-        views.setOnCheckedChangeResponse(
-            row.checkId,
-            RemoteViews.RemoteResponse.fromPendingIntent(
-                actions.changeCompleted(task.id, task.revision),
-            ),
-        )
+        val complete = actions.changeCompleted(task.id, task.revision)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setCompoundButtonChecked(row.checkId, task.completed)
+            if (appearance == WidgetAppearance.FROSTED_GLASS) {
+                views.setColorStateList(row.checkId, "setButtonTintList", DesignSystemR.color.widget_frosted_accent)
+            }
+            views.setOnCheckedChangeResponse(row.checkId, RemoteViews.RemoteResponse.fromPendingIntent(complete))
+        } else {
+            setTextColor(views, row.checkId, DesignSystemR.color.widget_accent, appearance)
+            views.setOnClickPendingIntent(row.checkId, complete)
+        }
 
         val dueAt = task.dueAt
         if (dueAt != null) {
@@ -224,7 +222,7 @@ class TodoWidgetRenderer(private val context: Context) {
         colorRes: Int,
         appearance: WidgetAppearance,
     ) {
-        views.setColorStateList(viewId, "setTextColor", appearance.textColorResource(colorRes))
+        WidgetRenderSupport.setTextColor(context, views, viewId, appearance.textColorResource(colorRes))
     }
 
     private data class State(val textRes: Int, val colorRes: Int)

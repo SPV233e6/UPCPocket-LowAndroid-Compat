@@ -2,6 +2,7 @@ package com.upcpocket.app.ui.settings
 
 import android.content.ActivityNotFoundException
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,8 +40,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,7 +53,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -79,6 +77,7 @@ import com.upcpocket.app.ui.components.CampusTopAppBar
 import com.upcpocket.app.ui.components.GlassCard
 import com.upcpocket.app.ui.components.GlassSurface as Surface
 import com.upcpocket.app.ui.theme.MaterialYouScheme
+import com.upcpocket.app.ui.theme.rememberAppColorScheme
 import com.upcpocket.app.ui.theme.appScaffoldContainerColor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,7 +88,7 @@ import kotlinx.coroutines.launch
 
 /** 预设的中文名（放 UI 层，偏好存储里只存枚举） */
 private fun ThemePreset.label(): String = when (this) {
-    ThemePreset.DYNAMIC -> "跟随壁纸"
+    ThemePreset.DYNAMIC -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "跟随壁纸" else "默认"
     ThemePreset.PURPLE -> "紫"
     ThemePreset.BLUE -> "蓝"
     ThemePreset.TEAL -> "青"
@@ -630,19 +629,12 @@ private fun rememberPresetSwatches(
     customSeedArgb: Int,
     dark: Boolean,
 ): List<Color> {
-    val context = LocalContext.current
-    return remember(preset, customSeedArgb, dark) {
-        val seed = when (preset) {
-            ThemePreset.CUSTOM -> customSeedArgb
-            else -> preset.seedArgb
-        }
-        if (seed != null) {
-            MaterialYouScheme.previewSwatches(seedArgb = seed, dark = dark)
-        } else {
-            val scheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            listOf(scheme.primary, scheme.primaryContainer, scheme.tertiary)
-        }
+    val seed = if (preset == ThemePreset.CUSTOM) customSeedArgb else preset.seedArgb
+    if (seed != null) {
+        return remember(seed, dark) { MaterialYouScheme.previewSwatches(seedArgb = seed, dark = dark) }
     }
+    val scheme = rememberAppColorScheme(preset, dark)
+    return remember(scheme) { listOf(scheme.primary, scheme.primaryContainer, scheme.tertiary) }
 }
 
 @Preview(showBackground = true, heightDp = 1280)

@@ -3,6 +3,7 @@ package com.upcpocket.app.ui.todo
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.LocalIndication
@@ -773,6 +774,7 @@ private fun openNotificationSettings(context: Context) {
 }
 
 private fun openExactAlarmSettings(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
     val intent = Intent(
         Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
         Uri.parse("package:${context.packageName}"),

@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.content.Intent
 import android.net.Uri
 import com.upcpocket.app.MainActivity
@@ -48,6 +49,7 @@ object WidgetIntents {
     private const val REFRESH_REQUEST_BASE_CARD = 400_000
     private const val REFRESH_REQUEST_BASE_POWER = 500_000
     private const val REFRESH_REQUEST_BASE_TIMETABLE = 600_000
+    internal const val EXTRA_LEGACY_COMPLETE = "com.upcpocket.app.extra.LEGACY_COMPLETE"
     private const val ACTION_TODO_COMPLETE = "com.upcpocket.app.action.COMPLETE_TODO_WIDGET_TASK"
 
     internal fun activityRequestCode(target: WidgetLaunchTarget, widgetId: Int): Int =
@@ -165,11 +167,17 @@ object WidgetIntents {
         revision: Int,
     ): PendingIntent {
         val intent = todoCompletionIntent(context, widgetId, taskId, revision)
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            PendingIntent.FLAG_MUTABLE
+        } else {
+            intent.putExtra(EXTRA_LEGACY_COMPLETE, true)
+            PendingIntent.FLAG_IMMUTABLE
+        }
         return PendingIntent.getBroadcast(
             context,
             0,
             intent,
-            PendingIntent.FLAG_MUTABLE,
+            flags,
         )
     }
 

@@ -82,6 +82,7 @@ class CardWidgetRenderer(private val context: Context) {
                 else -> stateHint
             }
             WidgetRenderSupport.setMeta(
+                context = context,
                 views = views,
                 viewId = R.id.widget_card_updated,
                 text = hint,
@@ -126,6 +127,7 @@ class CardWidgetRenderer(private val context: Context) {
         )
         val historical = ownedSnapshot.credentialGeneration != binding.credentialGeneration.value
         WidgetRenderSupport.setMeta(
+            context = context,
             views = views,
             viewId = R.id.widget_card_updated,
             text = if (historical && !refreshing && !failed) {

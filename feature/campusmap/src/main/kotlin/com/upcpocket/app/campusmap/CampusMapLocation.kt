@@ -7,9 +7,9 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.location.Location
-import android.location.LocationListener
 import android.location.LocationManager
-import android.location.LocationRequest
+import android.os.Build
+import android.os.Looper
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +17,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationListenerCompat
+import androidx.core.location.LocationManagerCompat
+import androidx.core.location.LocationRequestCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -107,18 +110,19 @@ private fun Context.foregroundLocations() = callbackFlow {
         return@callbackFlow
     }
     val selection = CampusFixSelection()
-    val callbackExecutor = ContextCompat.getMainExecutor(this@foregroundLocations)
     var requested = emptyList<String>()
     var registered = emptyList<String>()
     var lastAccess = CampusLocationAccess.NONE
     var acquisitionStartedAt = SystemClock.elapsedRealtime()
     var retryAt = 0L
-    val listener = LocationListener { location ->
-        val access = campusLocationAccess()
-        val fix = location.toCampusFix(access) ?: return@LocationListener
-        selection.offer(fix)
-        selection.current(SystemClock.elapsedRealtime())?.let { selected ->
-            trySend(LocationSample(selected.locationStatus(), selected))
+    val listener = object : LocationListenerCompat {
+        override fun onLocationChanged(location: Location) {
+            val access = campusLocationAccess()
+            val fix = location.toCampusFix(access) ?: return
+            selection.offer(fix)
+            selection.current(SystemClock.elapsedRealtime())?.let { selected ->
+                trySend(LocationSample(selected.locationStatus(), selected))
+            }
         }
     }
     val monitor = launch {
@@ -128,17 +132,17 @@ private fun Context.foregroundLocations() = callbackFlow {
             val locationEnabled = manager.isLocationEnabled
             val wanted = if (locationEnabled && access != CampusLocationAccess.NONE) {
                 val providers = manager.getProviders(true)
-                val permitted = if (access == CampusLocationAccess.PRECISE) {
-                    listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.FUSED_PROVIDER)
-                } else {
-                    listOf(LocationManager.NETWORK_PROVIDER, LocationManager.FUSED_PROVIDER)
+                val permitted = buildList {
+                    if (access == CampusLocationAccess.PRECISE) add(LocationManager.GPS_PROVIDER)
+                    add(LocationManager.NETWORK_PROVIDER)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
                 }
                 permitted.filter { it in providers }
             } else {
                 emptyList()
             }
             if (wanted != requested || access != lastAccess) {
-                manager.removeUpdates(listener)
+                LocationManagerCompat.removeUpdates(manager, listener)
                 selection.clear()
                 requested = wanted
                 registered = emptyList()
@@ -146,17 +150,19 @@ private fun Context.foregroundLocations() = callbackFlow {
                 retryAt = now
             }
             if (registered.size < requested.size && now >= retryAt) {
-                val request = LocationRequest.Builder(REQUEST_INTERVAL_MS)
+                val request = LocationRequestCompat.Builder(REQUEST_INTERVAL_MS)
                     .setMinUpdateIntervalMillis(REQUEST_INTERVAL_MS)
                     .setQuality(
-                        if (access == CampusLocationAccess.PRECISE) LocationRequest.QUALITY_HIGH_ACCURACY
-                        else LocationRequest.QUALITY_BALANCED_POWER_ACCURACY,
+                        if (access == CampusLocationAccess.PRECISE) LocationRequestCompat.QUALITY_HIGH_ACCURACY
+                        else LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY,
                     )
                     .build()
                 // Retry failed providers without interrupting the ones already delivering fixes.
                 val added = requested.filterNot { it in registered }.filter { provider ->
                     try {
-                        manager.requestLocationUpdates(provider, request, callbackExecutor, listener)
+                        LocationManagerCompat.requestLocationUpdates(
+                            manager, provider, request, listener, Looper.getMainLooper(),
+                        )
                         true
                     } catch (_: SecurityException) {
                         false
@@ -183,7 +189,7 @@ private fun Context.foregroundLocations() = callbackFlow {
     }
     awaitClose {
         monitor.cancel()
-        manager.removeUpdates(listener)
+        LocationManagerCompat.removeUpdates(manager, listener)
     }
 }
 

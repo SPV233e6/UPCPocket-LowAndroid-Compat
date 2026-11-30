@@ -460,33 +460,12 @@ object WidgetUpdates {
             )
             val appearance = appearanceFor(variant)
             val options = manager.getAppWidgetOptions(id)
-            val sizes = todayTomorrowWidgetSizeCandidates(
-                reportedSizes = readAppWidgetSizes(options),
-                minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0),
-                maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0),
-                minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0),
-                maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0),
-            )
-            val remoteViews = if (sizes.size >= 2) {
-                val responsiveViews = linkedMapOf<SizeF, RemoteViews>()
-                sizes.forEach { size ->
-                    responsiveViews[size] = renderTodayTomorrowWidget(
-                        context = context,
-                        widgetId = id,
-                        snapshot = snapshot,
-                        size = size,
-                        fontScale = fontScale,
-                        openIntent = openIntent,
-                        appearance = appearance,
-                    )
-                }
-                RemoteViews(responsiveViews)
-            } else {
+            val remoteViews = todayTomorrowRemoteViews(options) { size ->
                 renderTodayTomorrowWidget(
                     context = context,
                     widgetId = id,
                     snapshot = snapshot,
-                    size = sizes.singleOrNull(),
+                    size = size,
                     fontScale = fontScale,
                     openIntent = openIntent,
                     appearance = appearance,
@@ -494,6 +473,23 @@ object WidgetUpdates {
             }
             manager.updateAppWidget(id, remoteViews)
         }
+    }
+
+    internal fun todayTomorrowRemoteViews(options: Bundle, render: (SizeF?) -> RemoteViews): RemoteViews {
+        val sizes = todayTomorrowWidgetSizeCandidates(
+            reportedSizes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) readAppWidgetSizes(options) else null,
+            minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0),
+            maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0),
+            minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0),
+            maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0),
+        )
+        if (sizes.size < 2) return render(sizes.singleOrNull())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return RemoteViews(sizes.associateWith(render))
+        }
+        // Legacy bounds produce portrait first, landscape second. The platform constructor
+        // takes them in the opposite order and selects the layout when the host rotates.
+        return RemoteViews(render(sizes[1]), render(sizes[0]))
     }
 
     private fun renderTodayTomorrowWidget(
@@ -967,6 +963,7 @@ object WidgetUpdates {
     private fun isUsableWidgetSize(size: SizeF): Boolean =
         size.width.isFinite() && size.height.isFinite() && size.width > 0f && size.height > 0f
 
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
     @Suppress("DEPRECATION")
     private fun readAppWidgetSizes(options: Bundle): List<SizeF>? {
         val key = AppWidgetManager.OPTION_APPWIDGET_SIZES

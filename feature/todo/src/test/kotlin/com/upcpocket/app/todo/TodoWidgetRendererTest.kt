@@ -1,5 +1,6 @@
 package com.upcpocket.app.todo
 
+import android.app.Application
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.Context
@@ -18,10 +19,12 @@ import com.upcpocket.app.todo.data.TodoTask
 import com.upcpocket.app.todo.data.TodoWidgetSnapshotResult
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -164,6 +167,23 @@ class TodoWidgetRendererTest {
     }
 
     @Test
+    @Config(sdk = [28, 29])
+    fun `legacy Android applies the widget and dispatches the displayed task revision on click`() {
+        val task = task("report", "交报告", revision = 8)
+        val root = applied(
+            render(TodoWidgetSnapshotResult.Ready(listOf(task), incompleteCount = 1)),
+            widthDp = 172,
+            heightDp = 180,
+        )
+
+        val complete = root.findViewById<TextView>(R.id.widget_todo_check_1)
+        assertEquals(TextView::class.java, complete.javaClass)
+        assertTrue(complete.performClick())
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        assertEquals("complete-report-8", shadowOf(application).nextStartedActivity.action)
+    }
+
+    @Test
     fun `tight layout displays only its requested number of tasks`() {
         val tasks = (1..4).map { task("task-$it", "待办 $it") }
         val root = applied(
@@ -241,7 +261,7 @@ class TodoWidgetRendererTest {
         context,
         nextRequestCode++,
         Intent(context, Activity::class.java).setAction(action),
-        (if (mutable) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE) or
+        (if (mutable && android.os.Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE) or
             PendingIntent.FLAG_UPDATE_CURRENT,
     )
 

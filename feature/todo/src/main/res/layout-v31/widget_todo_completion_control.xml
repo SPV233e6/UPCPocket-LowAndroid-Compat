@@ -1,0 +1,8 @@
+<CheckBox xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="40dp"
+    android:layout_height="40dp"
+    android:buttonTint="@color/widget_accent"
+    android:contentDescription="@string/widget_todo_check_preview"
+    android:minWidth="40dp"
+    android:minHeight="40dp"
+    android:padding="4dp" />

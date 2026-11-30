@@ -54,6 +54,7 @@ class PowerWidgetRenderer(private val context: Context) {
             )
             views.setViewVisibility(R.id.widget_power_unit, View.GONE)
             WidgetRenderSupport.setMeta(
+                context = context,
                 views = views,
                 viewId = R.id.widget_power_updated,
                 text = when {
@@ -100,6 +101,7 @@ class PowerWidgetRenderer(private val context: Context) {
         views.setViewVisibility(R.id.widget_power_unit, View.VISIBLE)
 
         WidgetRenderSupport.setMeta(
+            context = context,
             views = views,
             viewId = R.id.widget_power_updated,
             text = WidgetRenderSupport.metaText(

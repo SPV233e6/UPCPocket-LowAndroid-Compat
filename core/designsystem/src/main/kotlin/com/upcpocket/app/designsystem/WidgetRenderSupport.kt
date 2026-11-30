@@ -1,6 +1,7 @@
 package com.upcpocket.app.designsystem
 
 import android.content.Context
+import android.os.Build
 import android.widget.RemoteViews
 import java.time.Instant
 import java.time.ZoneId
@@ -50,6 +51,7 @@ object WidgetRenderSupport {
     }
 
     fun setMeta(
+        context: Context,
         views: RemoteViews,
         viewId: Int,
         text: String,
@@ -57,8 +59,15 @@ object WidgetRenderSupport {
         appearance: WidgetAppearance = WidgetAppearance.SOLID,
     ) {
         views.setTextViewText(viewId, text)
-        // Resolve colors in the launcher host, including when night mode changes.
-        views.setColorStateList(viewId, "setTextColor", appearance.textColorResource(colorRes))
+        setTextColor(context, views, viewId, appearance.textColorResource(colorRes))
+    }
+
+    fun setTextColor(context: Context, views: RemoteViews, viewId: Int, colorRes: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setColorStateList(viewId, "setTextColor", colorRes)
+        } else {
+            views.setTextColor(viewId, context.getColor(colorRes))
+        }
     }
 
     /**

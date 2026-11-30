@@ -84,8 +84,8 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.upcpocket.next"
-        minSdk = 31
+        applicationId = "com.upcpocket.next.api29"
+        minSdk = 28
         targetSdk = 36
         // 独立应用标识的版本号从 1 开始（与上游的 97 无关，两者互不覆盖）。
         // 轻量版在 0.1.10（code 11）之上递增，保证覆盖安装不会触发降级。
@@ -94,7 +94,7 @@ android {
         // 2.0.7 本地候选：校园卡入口连接恢复；基于已发布 2.0.6（27）。
         // 仅本机受控安装验收可显式传 e2eVersionCode/e2eVersionName，且构建脚本拒绝 Release。
         versionCode = e2eVersionCode ?: 45
-        versionName = if (e2eVersionCode != null) e2eVersionName else "2.1.1"
+        versionName = if (e2eVersionCode != null) e2eVersionName else "2.1.1-api28"
         buildConfigField("String", "WECHAT_APP_ID", "\"$wechatAppId\"")
         buildConfigField("String", "UPDATE_PUBLIC_KEY", buildConfigString(updatePublicKey))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

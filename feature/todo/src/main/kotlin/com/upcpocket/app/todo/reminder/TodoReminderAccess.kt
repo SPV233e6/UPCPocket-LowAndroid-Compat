@@ -9,6 +9,10 @@ import android.os.Build
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.upcpocket.app.todo.TodoReminderAccessApi
+
+internal fun AlarmManager.allowsExactReminders(): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.S || canScheduleExactAlarms()
+
 data class TodoReminderAccess(
     val notificationsEnabled: Boolean,
     val exactAlarmsAllowed: Boolean,
@@ -31,7 +35,7 @@ class TodoReminderAccessProvider(private val context: Context) : TodoReminderAcc
                 context,
                 Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
-        val exact = context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
+        val exact = context.getSystemService(AlarmManager::class.java)?.allowsExactReminders() == true
         return TodoReminderAccess(
             notificationsEnabled = appEnabled && channelEnabled && permissionEnabled,
             exactAlarmsAllowed = exact,

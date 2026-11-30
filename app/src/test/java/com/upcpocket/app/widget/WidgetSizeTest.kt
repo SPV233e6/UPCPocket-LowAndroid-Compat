@@ -1,12 +1,19 @@
 package com.upcpocket.app.widget
 
+import android.app.Application
+import android.appwidget.AppWidgetManager
+import android.os.Bundle
 import android.util.SizeF
+import android.widget.FrameLayout
+import android.widget.RemoteViews
+import android.widget.TextView
 import com.upcpocket.app.timetable.TimetableTodayTomorrowWidgetLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
@@ -16,6 +23,30 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [31])
 class WidgetSizeTest {
+
+    @Test
+    @Config(sdk = [28, 29], application = Application::class)
+    fun `today tomorrow renders both orientations using the legacy host bounds`() {
+        val options = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 320)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 300)
+        }
+        val views = WidgetUpdates.todayTomorrowRemoteViews(options) { size ->
+            RemoteViews("android", android.R.layout.simple_list_item_1).apply {
+                setTextViewText(android.R.id.text1, "${size?.width} x ${size?.height}")
+            }
+        }
+        fun renderedText(orientation: String): String {
+            RuntimeEnvironment.setQualifiers(orientation)
+            val context = RuntimeEnvironment.getApplication()
+            val root = views.apply(context, FrameLayout(context))
+            return root.findViewById<TextView>(android.R.id.text1).text.toString()
+        }
+        assertEquals("180.0 x 300.0", renderedText("port"))
+        assertEquals("320.0 x 110.0", renderedText("land"))
+    }
 
     @Test
     fun `week widget uses the smaller reported bounds so landscape does not clip rows`() {

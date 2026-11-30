@@ -16,7 +16,7 @@ class TodoAlarmScheduler(private val context: Context) : TodoAlarmSchedulerApi {
         // 同一任务的 Alarm PendingIntent 身份固定（data 含完整 taskId，revision 在 extras）；
         // 新 revision 覆盖旧 extras，取消时只凭完整 taskId，不会串到哈希相同的任务。
         manager.cancel(pending)
-        val canExact = manager.canScheduleExactAlarms()
+        val canExact = manager.allowsExactReminders()
         try {
             if (exact && canExact) {
                 manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)

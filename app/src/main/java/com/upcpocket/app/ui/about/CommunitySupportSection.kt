@@ -1,14 +1,19 @@
 package com.upcpocket.app.ui.about
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,6 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val REWARD_IMAGE_NAME = "UPC-Pocket-WeChat-Reward.png"
 private const val QQ_GROUP_NUMBER = "1128474392"
 
 @Composable
@@ -48,6 +54,32 @@ internal fun CommunitySupportSection() {
     val scope = rememberCoroutineScope()
     var showRewardCode by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+
+    fun saveImage(destination: Uri?) {
+        saving = true
+        scope.launch {
+            try {
+                val saved = withContext(Dispatchers.IO) {
+                    when {
+                        destination != null -> runCatching { writeRewardImage(context, destination) }.getOrDefault(false)
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> saveRewardCodeToGallery(context)
+                        else -> false
+                    }
+                }
+                val message = when {
+                    !saved -> "保存失败，请稍后重试。"
+                    destination != null -> "赞赏码已保存到所选位置。"
+                    else -> "赞赏码已保存到相册。"
+                }
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            } finally {
+                saving = false
+            }
+        }
+    }
+    val chooseDestination = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        if (uri != null) saveImage(uri)
+    }
 
     GlassCard(Modifier.fillMaxWidth()) {
         Row(
@@ -83,22 +115,23 @@ internal fun CommunitySupportSection() {
             if (showRewardCode) {
                 RewardCodeImage(Modifier.align(Alignment.CenterHorizontally))
                 Text(
-                    "保存后，在微信「扫一扫」中从相册选取。",
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        "保存后，在微信「扫一扫」中从相册选取。"
+                    } else {
+                        "建议保存到本机 Pictures（图片）文件夹，方便在微信「扫一扫」中从相册选取。"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 CampusTextButton(
                     onClick = {
-                        if (!saving) {
-                            saving = true
-                            scope.launch {
-                                try {
-                                    val saved = saveRewardCode(context.applicationContext)
-                                    val message = if (saved) "赞赏码已保存到相册。" else "保存失败，请稍后重试。"
-                                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                                } finally {
-                                    saving = false
-                                }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            saveImage(null)
+                        } else {
+                            try {
+                                chooseDestination.launch(REWARD_IMAGE_NAME)
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, "没有可用的文件选择器。", Toast.LENGTH_SHORT).show()
                             }
                         }
                     },
@@ -152,12 +185,13 @@ private fun copyGroupNumber(context: Context) {
     }
 }
 
-private suspend fun saveRewardCode(context: Context): Boolean = withContext(Dispatchers.IO) {
-    runCatching {
+@RequiresApi(Build.VERSION_CODES.Q)
+private fun saveRewardCodeToGallery(context: Context): Boolean {
+    return runCatching {
         val resolver = context.contentResolver
         val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val metadata = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, "UPC-Pocket-WeChat-Reward.png")
+            put(MediaStore.MediaColumns.DISPLAY_NAME, REWARD_IMAGE_NAME)
             put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
             put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/UPC Pocket/")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
@@ -165,12 +199,7 @@ private suspend fun saveRewardCode(context: Context): Boolean = withContext(Disp
         val imageUri = resolver.insert(images, metadata) ?: return@runCatching false
         var published = false
         try {
-            val output = resolver.openOutputStream(imageUri) ?: return@runCatching false
-            output.use { destination ->
-                context.resources.openRawResource(R.raw.wechat_reward_qr).use { input ->
-                    input.copyTo(destination)
-                }
-            }
+            if (!writeRewardImage(context, imageUri)) return@runCatching false
             val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
             published = resolver.update(imageUri, ready, null, null) == 1
             published
@@ -178,4 +207,12 @@ private suspend fun saveRewardCode(context: Context): Boolean = withContext(Disp
             if (!published) runCatching { resolver.delete(imageUri, null, null) }
         }
     }.getOrDefault(false)
+}
+
+private fun writeRewardImage(context: Context, uri: Uri): Boolean {
+    val output = context.contentResolver.openOutputStream(uri) ?: return false
+    output.use { destination ->
+        context.resources.openRawResource(R.raw.wechat_reward_qr).use { it.copyTo(destination) }
+    }
+    return true
 }
