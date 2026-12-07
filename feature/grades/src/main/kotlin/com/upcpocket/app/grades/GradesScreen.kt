@@ -29,6 +29,7 @@ internal fun GradesScreen(
     onBack: () -> Unit,
     onOpenAccount: () -> Unit,
     onOpenOfficialPage: () -> Unit,
+    creditProgress: (@Composable () -> Unit)? = null,
 ) {
     val accountState by account.state.collectAsStateWithLifecycle()
     val reference by account.accountReference.collectAsStateWithLifecycle()
@@ -63,11 +64,12 @@ internal fun GradesScreen(
             onSync = { scope.launch { service.sync() } },
             onOpenAccount = onOpenAccount,
             onOpenOfficialPage = onOpenOfficialPage,
+            creditProgress = if (owner != null) creditProgress else null,
         )
     }
 }
 
-private fun GradesUiState.toDisplayState(): DisplayState {
+internal fun GradesUiState.toDisplayState(): DisplayState {
     val sync = when (connection) {
         GradesConnection.LOADING,
         GradesConnection.NOT_CONFIGURED,
@@ -83,9 +85,7 @@ private fun GradesUiState.toDisplayState(): DisplayState {
     }
     val syncedTerms = termResults.mapTo(mutableSetOf()) { it.term }
     val failedTerms = (lastSyncRetainedTerms + lastSyncFailedTerms).toSet()
-    val titleCounts = termResults.flatMap { it.courses }
-        .groupingBy { it.courseName.trim() }
-        .eachCount()
+    val titleCounts = countNormalizedCourseNames(termResults)
 
     return DisplayState(
         sync = sync,
@@ -105,23 +105,31 @@ private fun GradesUiState.toDisplayState(): DisplayState {
                     termId = result.term.key,
                     name = course.courseName,
                     rawGrade = course.score.orEmpty(),
-                    score = parseScore(course.score.orEmpty()),
+                    score = parseGradesScore(course.score.orEmpty()),
                     credits = course.credits,
                     nature = course.courseType.orEmpty().trim().toCourseNature(),
-                    retakeAmbiguous = titleCounts.getValue(course.courseName.trim()) > 1 ||
-                        course.examType?.let { "重修" in it || "补考" in it } == true,
+                    retakeAmbiguous = course.isRetakeAmbiguous(titleCounts),
                 )
             }
         },
     )
 }
 
+internal fun countNormalizedCourseNames(termResults: List<GradesTermResult>): Map<String, Int> =
+    termResults.flatMap { it.courses }
+        .groupingBy { it.courseName.trim() }
+        .eachCount()
+
+internal fun GradesCourse.isRetakeAmbiguous(titleCounts: Map<String, Int>): Boolean =
+    (titleCounts[courseName.trim()] ?: 0) > 1 ||
+        examType?.let { "重修" in it || "补考" in it } == true
+
 private fun GradesTerm.displayLabel(): String {
     val termNumber = term.toIntOrNull()
     return if (termNumber == null) "$year $term" else "$year 第 ${termNumber} 学期"
 }
 
-private fun parseScore(raw: String): GradesScore {
+internal fun parseGradesScore(raw: String): GradesScore {
     val value = raw.trim()
     if (value.isEmpty()) return GradesScore.Missing
     val numeric = value.toDoubleOrNull()

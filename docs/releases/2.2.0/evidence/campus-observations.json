@@ -1,0 +1,642 @@
+[
+  {
+    "tag": "timetable_refresh_started",
+    "device_time": "2026-12-05_21:07:58_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 59,
+    "numeric_text_count": 9,
+    "text_digest": "86d3313c8307d9f0f72584c11986a89fb7e59fe429977c3ff8a8fa0b6bfa9af8"
+  },
+  {
+    "tag": "timetable_loaded",
+    "device_time": "2026-12-05_21:08:22_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 70,
+    "numeric_text_count": 13,
+    "text_digest": "fa7826346072128937c753e75d60aee74e92ffa9bb62df1c359707c83486086b"
+  },
+  {
+    "tag": "jwxt_session_start",
+    "device_time": "2026-12-05_21:08:53_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 21,
+    "numeric_text_count": 0,
+    "text_digest": "6dc869c9ef339a370c3f76ba15f39b0053f626ab2cc4f9fa8d049b316b10b59b"
+  },
+  {
+    "tag": "jwxt_grades_result",
+    "device_time": "2026-12-05_21:09:18_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 8,
+    "numeric_text_count": 0,
+    "text_digest": "19dc4ddc6a1a3b10ba1079640edc74f95ad389b47e6604c94aa62ac94e748ccf"
+  },
+  {
+    "tag": "jwxt_retry_result",
+    "device_time": "2026-12-05_21:09:53_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 8,
+    "numeric_text_count": 0,
+    "text_digest": "19dc4ddc6a1a3b10ba1079640edc74f95ad389b47e6604c94aa62ac94e748ccf"
+  },
+  {
+    "tag": "grades_sync_started",
+    "device_time": "2026-12-05_21:20:18_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 34,
+    "numeric_text_count": 4,
+    "text_digest": "36205691da0393c84a98299ddcb876ac38bf03977bc3955ba99b731483e6644c"
+  },
+  {
+    "tag": "grades_sync_result",
+    "device_time": "2026-12-05_21:21:16_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 34,
+    "numeric_text_count": 4,
+    "text_digest": "8f4467df3721b70ece828ef644fddbe21bd84227faec981a490cbd0d648c5724"
+  },
+  {
+    "tag": "grades_details",
+    "device_time": "2026-12-05_21:24:39_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 45,
+    "numeric_text_count": 7,
+    "text_digest": "ece16bd8d5d26ce008651deecd71c4519d729ad7d72a082271230a9ec5fad281"
+  },
+  {
+    "tag": "grades_term_filter",
+    "device_time": "2026-12-05_21:25:20_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 42,
+    "numeric_text_count": 7,
+    "text_digest": "e35e502e815947baa0c693fb8c79d7e45d23c4a783b779dfbda022536d3ac705"
+  },
+  {
+    "tag": "card_transactions_loaded",
+    "device_time": "2026-12-05_21:26:59_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 8,
+    "numeric_text_count": 0,
+    "text_digest": "e87a79c57c483a105a285dc49fa37d3ba3355839d049caaf9a6ce3ea224239d6"
+  },
+  {
+    "tag": "card_transactions_after_query",
+    "device_time": "2026-12-05_21:27:48_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 9,
+    "numeric_text_count": 0,
+    "text_digest": "8e70a3a1483d40265a5d420c0be77cb2df00ec347529d3d1eb3ffeeffd1bdc8f"
+  },
+  {
+    "tag": "card_transactions_retry",
+    "device_time": "2026-12-05_21:28:48_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 9,
+    "numeric_text_count": 0,
+    "text_digest": "8e70a3a1483d40265a5d420c0be77cb2df00ec347529d3d1eb3ffeeffd1bdc8f"
+  },
+  {
+    "tag": "card_monthly_result",
+    "device_time": "2026-12-05_21:29:54_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 38,
+    "numeric_text_count": 9,
+    "text_digest": "db4ea663b74af9000a8cb1318142ecd15666f90164b183acee1c601d1de9bf30"
+  },
+  {
+    "tag": "power_query",
+    "device_time": "2026-12-05_21:30:25_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 10,
+    "numeric_text_count": 1,
+    "text_digest": "5cb324c61efc926cbd4cd9a1fc6c51f0fd151ef1e8109aa59c40b7f87862e94c"
+  },
+  {
+    "tag": "classroom_tangdaowan",
+    "device_time": "2026-12-05_21:31:29_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 30,
+    "numeric_text_count": 1,
+    "text_digest": "07ac8885e0077c6c850ae37dc36e68ef1efb1b1cc3b2f0ea9fcd5b0d1d56e6f4"
+  },
+  {
+    "tag": "classroom_guzhenkou_nextday",
+    "device_time": "2026-12-05_21:31:56_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 22,
+    "numeric_text_count": 0,
+    "text_digest": "875a68a800883609baaf08c72b5220b082d44bd964e22d56809c3d2d01f7064a"
+  },
+  {
+    "tag": "revised_jwxt_session",
+    "device_time": "2026-12-05_23:08:08_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 21,
+    "numeric_text_count": 0,
+    "text_digest": "6dc869c9ef339a370c3f76ba15f39b0053f626ab2cc4f9fa8d049b316b10b59b"
+  },
+  {
+    "tag": "revised_jwxt_poll",
+    "device_time": "2026-12-05_23:11:13_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 20,
+    "numeric_text_count": 0,
+    "text_digest": "e2c87abb90ab6e1c920c38946abc08b737a79a1e42263dd7323e8fc8c5c2e954"
+  },
+  {
+    "tag": "revised_jwxt_grades_all",
+    "device_time": "2026-12-05_23:12:09_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 33,
+    "numeric_text_count": 4,
+    "text_digest": "9e83ca806b8f7a9d40f57521b4c8a8b5af09f044a5ec346292763d82c31adefe"
+  },
+  {
+    "tag": "revised_jwxt_grade_detail",
+    "device_time": "2026-12-05_23:12:31_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 12,
+    "numeric_text_count": 1,
+    "text_digest": "f65b6880228d74fc7ece9035d637bb1cbd0bea8bace813169fd0cdd9772c50dc"
+  },
+  {
+    "tag": "revised_jwxt_grades_best",
+    "device_time": "2026-12-05_23:12:50_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 33,
+    "numeric_text_count": 4,
+    "text_digest": "cf0287e2de1b2ee96b67bde4f76429436c3348e08ff9f3edc458dc487402b0bc"
+  },
+  {
+    "tag": "revised_jwxt_exam",
+    "device_time": "2026-12-05_23:13:30_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 19,
+    "numeric_text_count": 0,
+    "text_digest": "3e26d0a8ee678fccc72ce0a7bbd4226d8a6affa57eef8c3b3e2bfa9037172774"
+  },
+  {
+    "tag": "revised_jwxt_level",
+    "device_time": "2026-12-05_23:13:47_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 16,
+    "numeric_text_count": 2,
+    "text_digest": "52a48dad4ebdbff531db0cf443f7c4345699061fb48a0a50cc9bff12535378fa"
+  },
+  {
+    "tag": "revised_jwxt_class_exam",
+    "device_time": "2026-12-05_23:14:02_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 26,
+    "numeric_text_count": 0,
+    "text_digest": "86850df44a4f1031a50fec7f098a9d68674f5339514d849e8edc38c0765e16f7"
+  },
+  {
+    "tag": "revised_jwxt_deferred",
+    "device_time": "2026-12-05_23:14:19_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 16,
+    "numeric_text_count": 0,
+    "text_digest": "1c6401ef72dbf5c6b9f8b4379f78549f47b32a016ee923a56d9ff63c37ea7262"
+  },
+  {
+    "tag": "revised_jwxt_progress",
+    "device_time": "2026-12-05_23:14:40_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 32,
+    "numeric_text_count": 6,
+    "text_digest": "b23c6c3781d6f78d6fa44a5442f4d560765be2f8da3f3bc46e405fe5e72d9297"
+  },
+  {
+    "tag": "revised_jwxt_plan",
+    "device_time": "2026-12-05_23:15:16_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 32,
+    "numeric_text_count": 0,
+    "text_digest": "927444fe60252a457d88037db9dd1d58951f3ac9e408f02d0776ee72ba2880e9"
+  },
+  {
+    "tag": "revised_jwxt_timetable",
+    "device_time": "2026-12-05_23:15:54_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 30,
+    "numeric_text_count": 0,
+    "text_digest": "5850ab885dd9f52ecd86ee8ec8626a6c2e01ee31ffb8b3779f3d5c73f9e07d4d"
+  },
+  {
+    "tag": "revised_jwxt_calendar",
+    "device_time": "2026-12-05_23:16:12_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 23,
+    "numeric_text_count": 0,
+    "text_digest": "12ea81fbc0208944694cb579497a48590c37094b15ea380a759d138aea5add26"
+  },
+  {
+    "tag": "revised_jwxt_selected",
+    "device_time": "2026-12-05_23:16:53_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 25,
+    "numeric_text_count": 0,
+    "text_digest": "3df605386ce152e5a333eb3af4c4d16b0785c5e4959f1a515c84a46be01332f3"
+  },
+  {
+    "tag": "revised_jwxt_preselect",
+    "device_time": "2026-12-05_23:17:08_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 13,
+    "numeric_text_count": 0,
+    "text_digest": "61a2a1c3c93811e6b4bfe1436edc735c3a4692122f9f4f0998ab37e2a60f4a18"
+  },
+  {
+    "tag": "revised_jwxt_teaching_progress",
+    "device_time": "2026-12-05_23:17:27_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 13,
+    "numeric_text_count": 0,
+    "text_digest": "6fe0cc429f79a2dbf457f527f5e08ad21ed8b266a95bfbd3fe1b0fad104d487d"
+  },
+  {
+    "tag": "revised_jwxt_classroom_grid",
+    "device_time": "2026-12-05_23:18:35_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 32,
+    "numeric_text_count": 0,
+    "text_digest": "762f5af5136e5816c6a665ac1a6affb072560b237b912698fe8dd4c814cf8c80"
+  },
+  {
+    "tag": "revised_jwxt_classroom_guzhenkou",
+    "device_time": "2026-12-05_23:19:36_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 32,
+    "numeric_text_count": 1,
+    "text_digest": "52f038cd96f41fe7d7392d74189577f83b8a84f141dbd93e097bad4adc01bca2"
+  },
+  {
+    "tag": "revised_jwxt_profile",
+    "device_time": "2026-12-05_23:20:20_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 54,
+    "numeric_text_count": 2,
+    "text_digest": "4d23894698b90485793527ee0c30ce011b1c609383a360d0883c1ba3c5a2565e"
+  },
+  {
+    "tag": "revised_jwxt_graduation",
+    "device_time": "2026-12-05_23:20:38_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 47,
+    "numeric_text_count": 6,
+    "text_digest": "2c1b1b594597dd349da83d6faed5593c9d6732a15d3fd74d5ff636879d9d02e1"
+  },
+  {
+    "tag": "revised_jwxt_warning",
+    "device_time": "2026-12-05_23:20:55_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 11,
+    "numeric_text_count": 0,
+    "text_digest": "fc98d131fcd9726df1179ef631d6db95d2552dc8cbf1ea90a9c7e82253c96ed6"
+  },
+  {
+    "tag": "revised_jwxt_changes",
+    "device_time": "2026-12-05_23:21:14_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 17,
+    "numeric_text_count": 0,
+    "text_digest": "bae1792bf01308d37803567030b87cd1d3c88e8514aa136f267249622dcd0943"
+  },
+  {
+    "tag": "revised_jwxt_announcements",
+    "device_time": "2026-12-05_23:21:48_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 10,
+    "numeric_text_count": 0,
+    "text_digest": "c7cdb0743f51e865e2b173e86f46a9cb96ed347697ae7b1b15c1bc5834d7e9f7"
+  },
+  {
+    "tag": "revised_jwxt_notifications",
+    "device_time": "2026-12-05_23:22:05_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 10,
+    "numeric_text_count": 0,
+    "text_digest": "77b0b8245513dbafe1532e50abd624e410f1ece08290945daf42c9c0fceef62f"
+  },
+  {
+    "tag": "revised_jwxt_messages",
+    "device_time": "2026-12-05_23:22:25_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 10,
+    "numeric_text_count": 0,
+    "text_digest": "55507cff4de40e3f0d9d59eedaa0e34e477ec69e170ddec0642fb3c3e7184ab7"
+  },
+  {
+    "tag": "revised_freeclassroom_guzhenkou",
+    "device_time": "2026-12-05_23:23:33_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 30,
+    "numeric_text_count": 1,
+    "text_digest": "1f959850219bf8aab606f04935270f84d88cf046db8bd2a8ac99cf2c557add74"
+  },
+  {
+    "tag": "revised_library_tang_login_failure",
+    "device_time": "2026-12-05_23:25:12_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 7,
+    "numeric_text_count": 0,
+    "text_digest": "bafccd4f0be7cac942748be4568726a1b7d27ed9d0e1c0c1854b4d35c359b0e7"
+  },
+  {
+    "tag": "revised_library_east_failure",
+    "device_time": "2026-12-05_23:27:30_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 13,
+    "numeric_text_count": 0,
+    "text_digest": "30255c8d925c110e4e3e6dedd475eb168bc160387e7a98188579262388a14491"
+  },
+  {
+    "tag": "revised_library_qiushi_failure",
+    "device_time": "2026-12-05_23:28:01_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 13,
+    "numeric_text_count": 0,
+    "text_digest": "30255c8d925c110e4e3e6dedd475eb168bc160387e7a98188579262388a14491"
+  },
+  {
+    "tag": "revised_card_transactions",
+    "device_time": "2026-12-05_23:29:09_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 9,
+    "numeric_text_count": 0,
+    "text_digest": "8e70a3a1483d40265a5d420c0be77cb2df00ec347529d3d1eb3ffeeffd1bdc8f"
+  },
+  {
+    "tag": "revised_card_monthly",
+    "device_time": "2026-12-05_23:30:10_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 38,
+    "numeric_text_count": 9,
+    "text_digest": "b81ba384f8df47f5a024a858dd4c54f63eb6598fe3619dd7f1de0d2a4a622afe"
+  },
+  {
+    "tag": "revised_shiguang_activities",
+    "device_time": "2026-12-05_23:31:29_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 24,
+    "numeric_text_count": 0,
+    "text_digest": "22a9206463edde87ab6176ce4b9ea416b67683da16c282db67b4fb9bdb8175ba"
+  },
+  {
+    "tag": "revised_shiguang_mine",
+    "device_time": "2026-12-05_23:31:47_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 28,
+    "numeric_text_count": 0,
+    "text_digest": "04d844c7addce0ea6410c54edf4408fb004a98423cb719c56d74f67a593b5269"
+  },
+  {
+    "tag": "revised_portal_pending",
+    "device_time": "2026-12-05_23:32:28_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 26,
+    "numeric_text_count": 5,
+    "text_digest": "7fb04181335c34b16e4f52b00861c1eee1193204dd1e6e3a46e440b2e0077dd5"
+  },
+  {
+    "tag": "revised_portal_inprogress",
+    "device_time": "2026-12-05_23:32:45_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 11,
+    "numeric_text_count": 0,
+    "text_digest": "fbccf4d70a854d417113641b7c4f353111af7371fdc2d394746c85a116625252"
+  },
+  {
+    "tag": "revised_portal_guide",
+    "device_time": "2026-12-05_23:33:22_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 17,
+    "numeric_text_count": 0,
+    "text_digest": "3973ab139d95eddfb27f21fb49cb3471716a3574d9c0ca22350d8d9a5976e20f"
+  },
+  {
+    "tag": "revised_portal_inprogress_refreshed",
+    "device_time": "2026-12-05_23:33:45_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 11,
+    "numeric_text_count": 0,
+    "text_digest": "fbccf4d70a854d417113641b7c4f353111af7371fdc2d394746c85a116625252"
+  },
+  {
+    "tag": "offline_timetable_cold",
+    "device_time": "2026-12-05_23:40:29_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 87,
+    "numeric_text_count": 10,
+    "text_digest": "aa24adc48336c1fb944f4c8139af8cf6412de3dc7ea3264a88bb883474e9a9a3"
+  },
+  {
+    "tag": "offline_grades_cold",
+    "device_time": "2026-12-05_23:41:35_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 34,
+    "numeric_text_count": 4,
+    "text_digest": "1c5c8d6a7bcfdbdd46b21b4339abc6315851859c4fdbbe224ad66ecb85eae702"
+  },
+  {
+    "tag": "final_library_tang_regions",
+    "device_time": "2026-12-05_23:49:08_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 32,
+    "numeric_text_count": 0,
+    "text_digest": "26665c1e0cf0bdb7336482b20d2a56990435b0abd000a28302111496222eed1d"
+  },
+  {
+    "tag": "final_library_tang_records_retry",
+    "device_time": "2026-12-05_23:52:27_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 15,
+    "numeric_text_count": 0,
+    "text_digest": "e16da825064d1a3c50bedc0e86f6bba2e5bb1c92da8f74631447ee607e216be3"
+  },
+  {
+    "tag": "final_library_east_failure",
+    "device_time": "2026-12-05_23:53:43_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 13,
+    "numeric_text_count": 0,
+    "text_digest": "30255c8d925c110e4e3e6dedd475eb168bc160387e7a98188579262388a14491"
+  },
+  {
+    "tag": "final_library_qiushi_failure",
+    "device_time": "2026-12-05_23:54:08_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 13,
+    "numeric_text_count": 0,
+    "text_digest": "31b04eb428aef33f96df81b319af83c516de25b1e46238298ae11c06d17f01f1"
+  },
+  {
+    "tag": "final_timetable_next_week",
+    "device_time": "2026-12-05_23:55:09_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 78,
+    "numeric_text_count": 10,
+    "text_digest": "34e283275fc4a346906a32561e65583e5c13d59793f4e0a3c5494343eb1c0ae4"
+  },
+  {
+    "tag": "final_widget_click",
+    "device_time": "2026-12-06_00:01:27_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 65,
+    "numeric_text_count": 8,
+    "text_digest": "058fb6f56bee7e6ad6c9b93644d881e6b0a9b115105312eee1eba96f1b132a62"
+  },
+  {
+    "tag": "final_jwxt_reauth",
+    "device_time": "2026-12-06_00:06:42_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 20,
+    "numeric_text_count": 0,
+    "text_digest": "e2c87abb90ab6e1c920c38946abc08b737a79a1e42263dd7323e8fc8c5c2e954"
+  },
+  {
+    "tag": "final_jwxt_grades",
+    "device_time": "2026-12-06_00:07:13_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 33,
+    "numeric_text_count": 4,
+    "text_digest": "9e83ca806b8f7a9d40f57521b4c8a8b5af09f044a5ec346292763d82c31adefe"
+  },
+  {
+    "tag": "final_card_recharge_gate",
+    "device_time": "2026-12-06_00:09:05_+0800",
+    "packages": [
+      "com.upcpocket.next.api29"
+    ],
+    "text_count": 3,
+    "numeric_text_count": 0,
+    "text_digest": "98a5371a8eb527f57126d282f91bf5f876a4b3ce50a0901f14d30edb3738c112"
+  }
+]

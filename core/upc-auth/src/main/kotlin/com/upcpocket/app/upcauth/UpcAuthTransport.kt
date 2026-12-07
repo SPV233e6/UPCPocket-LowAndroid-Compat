@@ -67,6 +67,7 @@ internal class OkHttpUpcAuthTransport(
         .build(),
     private val maxBytes: Long = MAX_BYTES,
     private val recoverCardEntry: Boolean = false,
+    private val recoverConnectionRoutes: Boolean = false,
 ) : UpcAuthTransport {
 
     // Only the public initial card entry may recover a failed connection route.
@@ -109,7 +110,8 @@ internal class OkHttpUpcAuthTransport(
             val requestClient = if (trace == null) baseClient else runCatching {
                 if (recover) observedCardEntryClient else observedClient
             }.getOrDefault(baseClient)
-            val result = requestClient.newCall(builder.build()).execute().use { response ->
+            val singleCallClient = if (recoverConnectionRoutes) requestClient.forSingleUnreplayedRequest() else requestClient
+            val result = singleCallClient.newCall(builder.build()).execute().use { response ->
                 val length = response.body?.contentLength() ?: 0L
                 if (length > maxBytes) throw UpcAuthTransportException(UpcAuthTransportFailure.TOO_LARGE)
                 val body = response.body?.byteStream()?.let { stream ->

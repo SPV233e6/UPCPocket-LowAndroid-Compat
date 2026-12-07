@@ -39,6 +39,68 @@ import org.junit.Test
 
 class UpcAuthTransportTest {
     @Test
+    fun optedInConnectionFailureCanTryAnotherAddressBeforeSendingHttp() {
+        val requests = listOf(
+            UpcAuthHttpRequest("GET", "https://jwxt.upc.edu.cn/sso.jsp"),
+            UpcAuthHttpRequest("GET", "https://jwxt.upc.edu.cn/sso.jsp?ticket=ST-synthetic"),
+            UpcAuthHttpRequest("POST", "https://cas.upc.edu.cn/cas/login", body = "password=synthetic"),
+            UpcAuthHttpRequest("POST", "https://jwxt.upc.edu.cn/jsxsd/query", body = "term=synthetic"),
+            UpcAuthHttpRequest("GET", "https://libspace.upc.edu.cn/remote/static/casAuth/getServiceByVerifyTicket/casLogin?ticket=ST-synthetic"),
+            UpcAuthHttpRequest("GET", "https://tyrzfw.chaoxing.com/auth3/upc/cas/index?ticket=ST-synthetic"),
+            UpcAuthHttpRequest("POST", "https://libspace.upc.edu.cn/rest/ssoAuth", body = "token=synthetic"),
+        )
+        for (request in requests) {
+            LoopbackTlsFixture(listOf(UNREACHABLE_LOOPBACK, SERVER_LOOPBACK)).use { fixture ->
+                fixture.server.enqueue(MockResponse().setBody("one-send"))
+                val transport = OkHttpUpcAuthTransport(fixture.client, recoverConnectionRoutes = true)
+                assertEquals(200, transport.execute(request).status)
+                assertEquals(2, fixture.connectionAttempts.size)
+                assertEquals(1, fixture.server.requestCount)
+                assertEquals(listOf(TimeUnit.SECONDS.toNanos(30)), fixture.callTimeouts)
+            }
+        }
+    }
+
+    @Test
+    fun optedInPasswordTicketAndBusinessRequestsAreNotReplayedAfterResponseLossOr408() {
+        val requests = listOf(
+            UpcAuthHttpRequest("GET", "https://jwxt.upc.edu.cn/sso.jsp?ticket=ST-synthetic"),
+            UpcAuthHttpRequest("POST", "https://cas.upc.edu.cn/cas/login", body = "password=synthetic"),
+            UpcAuthHttpRequest("POST", "https://jwxt.upc.edu.cn/jsxsd/query", body = "term=synthetic"),
+            UpcAuthHttpRequest("GET", "https://libspace.upc.edu.cn/remote/static/casAuth/getServiceByVerifyTicket/casLogin?ticket=ST-synthetic"),
+            UpcAuthHttpRequest("GET", "https://tyrzfw.chaoxing.com/auth3/upc/cas/index?ticket=ST-synthetic"),
+            UpcAuthHttpRequest("POST", "https://libspace.upc.edu.cn/rest/ssoAuth", body = "token=synthetic"),
+        )
+        for (request in requests) for (disconnect in listOf(false, true)) {
+            LoopbackTlsFixture().use { fixture ->
+                fixture.server.enqueue(if (disconnect) MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+                    else MockResponse().setResponseCode(408))
+                fixture.server.enqueue(MockResponse().setBody("must-not-be-read"))
+                val transport = OkHttpUpcAuthTransport(fixture.client, recoverConnectionRoutes = true)
+                assertThrows(UpcAuthTransportException::class.java) { transport.execute(request) }
+                assertEquals(1, fixture.server.requestCount)
+            }
+        }
+    }
+
+    @Test
+    fun optedInRecoveryKeepsTlsValidationAndCallerDeadlineAndFreshGuardForEachCall() {
+        LoopbackTlsFixture(trustFixture = false).use { fixture ->
+            assertFailure(UpcAuthTransportFailure.TLS) {
+                OkHttpUpcAuthTransport(fixture.client, recoverConnectionRoutes = true).execute(observedRequest())
+            }
+            assertEquals(0, fixture.server.requestCount)
+        }
+        LoopbackTlsFixture(callTimeoutMillis = 1200).use { fixture ->
+            repeat(2) { fixture.server.enqueue(MockResponse().setBody("independent")) }
+            val transport = OkHttpUpcAuthTransport(fixture.client, recoverConnectionRoutes = true)
+            repeat(2) { assertEquals(200, transport.execute(observedRequest()).status) }
+            assertEquals(2, fixture.server.requestCount)
+            assertEquals(List(2) { TimeUnit.MILLISECONDS.toNanos(1200) }, fixture.callTimeouts)
+        }
+    }
+
+    @Test
     fun requestStringFormDoesNotExposeUrlHeadersOrBody() {
         val request = UpcAuthHttpRequest(
             method = "POST",
@@ -444,7 +506,7 @@ class UpcAuthTransportTest {
                 .dns(object : Dns {
                     override fun lookup(hostname: String): List<InetAddress> {
                         if (dnsFailure) throw UnknownHostException("synthetic DNS secret canary 192.0.2.8")
-                        if (hostname !in setOf(CardAuthOrigins.HOST, "cas.upc.edu.cn")) {
+                        if (hostname !in setOf(CardAuthOrigins.HOST, "cas.upc.edu.cn", "jwxt.upc.edu.cn", "libspace.upc.edu.cn", "tyrzfw.chaoxing.com")) {
                             throw UnknownHostException("Only synthetic fixture hosts are permitted")
                         }
                         return addresses
@@ -490,6 +552,9 @@ class UpcAuthTransportTest {
                 .commonName("UPC Pocket local test fixture")
                 .addSubjectAlternativeName(CardAuthOrigins.HOST)
                 .addSubjectAlternativeName("cas.upc.edu.cn")
+                .addSubjectAlternativeName("jwxt.upc.edu.cn")
+                .addSubjectAlternativeName("libspace.upc.edu.cn")
+                .addSubjectAlternativeName("tyrzfw.chaoxing.com")
                 .build()
         }
     }

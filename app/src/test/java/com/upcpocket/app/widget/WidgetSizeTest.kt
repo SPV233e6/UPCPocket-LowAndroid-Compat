@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
  * 否则横屏较矮的组件会被当成高组件，七日行被裁掉。
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [31])
+@Config(sdk = [31], application = android.app.Application::class)
 class WidgetSizeTest {
 
     @Test

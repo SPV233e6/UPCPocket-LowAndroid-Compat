@@ -10,10 +10,12 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.upcpocket.app.data.prefs.HomeAnniversaryMode
 import com.upcpocket.app.data.prefs.HomeAnniversarySettings
+import com.upcpocket.app.data.prefs.HomeMottoMode
 import com.upcpocket.app.plugin.ui.LocalDockClearance
 import com.upcpocket.app.plugin.ui.PluginSectionHost
 import com.upcpocket.app.ui.theme.UpcPocketTheme
 import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,7 +28,12 @@ class HomeAnniversaryHomeTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun content(homeAnniversary: HomeAnniversarySettings) {
+    private fun content(
+        homeAnniversary: HomeAnniversarySettings = HomeAnniversarySettings(),
+        homeMottoEnabled: Boolean = true,
+        homeMottoMode: HomeMottoMode = HomeMottoMode.RANDOM_POEM,
+        homeCustomMotto: String = "",
+    ) {
         rule.setContent {
             UpcPocketTheme {
                 CompositionLocalProvider(LocalDockClearance provides 0.dp) {
@@ -43,6 +50,9 @@ class HomeAnniversaryHomeTest {
                         onOpenOfficialWeb = {},
                         pinnedServiceIds = emptySet(),
                         homeAnniversary = homeAnniversary,
+                        homeMottoEnabled = homeMottoEnabled,
+                        homeMottoMode = homeMottoMode,
+                        homeCustomMotto = homeCustomMotto,
                     )
                 }
             }
@@ -61,21 +71,51 @@ class HomeAnniversaryHomeTest {
         )
 
         rule.onNodeWithTag("home_anniversary").assertDoesNotExist()
+        rule.onNodeWithTag("home_anniversary_count").assertDoesNotExist()
         rule.onNodeWithText("入学纪念日").assertDoesNotExist()
     }
 
     @Test
-    fun visibleAnniversaryShowsTitleBelowTheDate() {
-        content(
-            HomeAnniversarySettings(
-                title = "入学纪念日",
-                date = LocalDate.of(2026, 11, 24),
-                mode = HomeAnniversaryMode.COUNT_UP,
-                visible = true,
-            ),
+    fun visibleAnniversaryShowsTheTitleAndDayCountBelowTheDate() {
+        val settings = HomeAnniversarySettings(
+            title = "入学纪念日",
+            date = LocalDate.of(2026, 11, 24),
+            mode = HomeAnniversaryMode.COUNT_UP,
+            visible = true,
         )
+        val expectedCount = requireNotNull(
+            homeAnniversaryLine(settings, LocalDate.now(ZoneId.of("Asia/Shanghai"))),
+        ).countText
+        content(settings)
 
+        rule.onNodeWithTag("home_poem").assertExists()
+        rule.onNodeWithText("星期", substring = true).assertDoesNotExist()
         rule.onNodeWithTag("home_anniversary").assertExists()
         rule.onNodeWithText("入学纪念日").assertExists()
+        rule.onNodeWithTag("home_anniversary_count").assertExists()
+        rule.onNodeWithText(expectedCount).assertExists()
+    }
+
+    @Test
+    fun customMottoDisplaysWhenConfiguredAndHidesWhenBlankOrDisabled() {
+        content(
+            homeMottoEnabled = true,
+            homeMottoMode = HomeMottoMode.CUSTOM,
+            homeCustomMotto = "惟真惟实，行稳致远。",
+        )
+
+        rule.onNodeWithTag("home_poem").assertExists()
+        rule.onNodeWithText("惟真惟实，行稳致远。").assertExists()
+    }
+
+    @Test
+    fun blankCustomMottoHidesHeaderMottoLine() {
+        content(
+            homeMottoEnabled = true,
+            homeMottoMode = HomeMottoMode.CUSTOM,
+            homeCustomMotto = "   ",
+        )
+
+        rule.onNodeWithTag("home_poem").assertDoesNotExist()
     }
 }

@@ -10,6 +10,10 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import com.upcpocket.app.ui.components.CampusSheetOrigin
+import com.upcpocket.app.ui.components.CampusRetainedSheet
+import com.upcpocket.app.ui.components.rememberCampusSheetSource
+import com.upcpocket.app.ui.components.campusSheetSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,6 +26,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.platform.LocalConfiguration
+import com.upcpocket.app.ui.components.campusReducedReflowFade
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -58,6 +66,7 @@ import androidx.compose.ui.Modifier
 import com.upcpocket.app.ui.components.glassPressHighlight
 import com.upcpocket.app.ui.components.isGlassSheetVisible
 import com.upcpocket.app.ui.components.rememberGlassSnackbarBackdrop
+import com.upcpocket.app.ui.components.rememberCampusTabInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -96,6 +105,8 @@ val LocalTodoListBack = compositionLocalOf<(() -> Unit)?> { null }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodoScreen(store: TodoStore) {
+    val reducedMotion = com.upcpocket.app.ui.components.rememberCampusReducedMotion()
+    val sortTabInput = rememberCampusTabInput()
     val context = LocalContext.current
     val listBack = LocalTodoListBack.current
     val scope = rememberCoroutineScope()
@@ -119,6 +130,8 @@ fun TodoScreen(store: TodoStore) {
         tasks.firstOrNull { it.id == editorTaskId }
     }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var editorOrigin by remember { mutableStateOf<CampusSheetOrigin?>(null) }
+    val addSource = rememberCampusSheetSource()
     var completionOverrides by remember {
         mutableStateOf(emptyMap<String, TodoCompletionOverride>())
     }
@@ -328,6 +341,7 @@ fun TodoScreen(store: TodoStore) {
         if (task == null) {
             store.consumeOpenTask()
         } else {
+            editorOrigin = null
             adding = false
             editorTaskId = task.id
             store.consumeOpenTask()
@@ -337,17 +351,20 @@ fun TodoScreen(store: TodoStore) {
     // 新建请求只由活动待办页消费，离开/预加载期间保留在 Store 中。
     LaunchedEffect(pendingCreateRequest, active) {
         if (!active || pendingCreateRequest == null) return@LaunchedEffect
+        editorOrigin = null
         editorTaskId = null
         adding = true
         store.consumeCreateRequest()
     }
 
-    fun startAdding() {
+    fun startAdding(origin: CampusSheetOrigin?) {
+        editorOrigin = origin
         editorTaskId = null
         adding = true
     }
 
-    fun editTask(task: TodoTask) {
+    fun editTask(task: TodoTask, origin: CampusSheetOrigin?) {
+        editorOrigin = origin
         adding = false
         editorTaskId = task.id
     }
@@ -384,9 +401,10 @@ fun TodoScreen(store: TodoStore) {
         floatingActionButton = {
             if (!isGlassSheetVisible()) {
                 com.upcpocket.app.ui.components.CampusFloatingActionButton(
-                    onClick = ::startAdding,
+                    onClick = { startAdding(addSource.capture()) },
                     modifier = Modifier
                         .padding(bottom = dockClearance)
+                        .campusSheetSource(addSource)
                         .semantics { contentDescription = "新增待办" }
                         .testTag("todo_add"),
                 ) {
@@ -405,8 +423,13 @@ fun TodoScreen(store: TodoStore) {
         ),
     ) { padding ->
         val background = MaterialTheme.colorScheme.surface
+        val configuration = LocalConfiguration.current
+        val resetKey = listOf(configuration.screenWidthDp, configuration.screenHeightDp, configuration.densityDpi, configuration.fontScale, listBack != null)
+        val structureKey = listOf(incomplete.map { it.id }, if (showCompleted) completed.map { it.id } else emptyList(), completed.isNotEmpty())
+        val reducedReflow = if (reducedMotion) Modifier.campusReducedReflowFade(structureKey, resetKey) else Modifier
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding)
+                .then(reducedReflow)
                 .then(snackbarBackdrop?.recordContent(background) ?: Modifier),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -436,6 +459,7 @@ fun TodoScreen(store: TodoStore) {
                             .padding(bottom = 4.dp)
                             .testTag("todo_sort_modes"),
                         enabled = !sortSubmitting,
+                        input = sortTabInput,
                     )
                 }
             }
@@ -474,9 +498,13 @@ fun TodoScreen(store: TodoStore) {
                             } else {
                                 null
                             },
-                            modifier = Modifier.animateItem(),
+                            modifier = if (reducedMotion) Modifier else Modifier.animateItem(
+                                fadeInSpec = tween(90, easing = FastOutSlowInEasing),
+                                placementSpec = tween(300, easing = FastOutSlowInEasing),
+                                fadeOutSpec = tween(90, easing = FastOutSlowInEasing),
+                            ),
                             onToggle = { toggleCompletion(task) },
-                            onEdit = { editTask(task) },
+                            onEdit = { origin -> editTask(task, origin) },
                         )
                     }
                 }
@@ -533,9 +561,13 @@ fun TodoScreen(store: TodoStore) {
                                 } else {
                                     null
                                 },
-                                modifier = Modifier.animateItem(),
+                                modifier = if (reducedMotion) Modifier else Modifier.animateItem(
+                                    fadeInSpec = tween(90, easing = FastOutSlowInEasing),
+                                    placementSpec = tween(300, easing = FastOutSlowInEasing),
+                                    fadeOutSpec = tween(90, easing = FastOutSlowInEasing),
+                                ),
                                 onToggle = { toggleCompletion(task) },
-                                onEdit = { editTask(task) },
+                                onEdit = { origin -> editTask(task, origin) },
                             )
                         }
                     }
@@ -544,52 +576,59 @@ fun TodoScreen(store: TodoStore) {
         }
     }
 
-    if (adding || editorTask != null) {
-        TodoEditorSheet(
-            store = store,
-            initialTask = editorTask,
-            onDismiss = ::dismissEditor,
-            onDeleted = { deleted ->
-                scope.launch {
-                    val result = snackbar.showSnackbar(
-                        message = "已删除",
-                        actionLabel = "撤销",
-                        duration = SnackbarDuration.Long,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        val restored = try {
-                            store.restoreWithOrder(deleted)
-                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            null
-                        }
-                        when (restored) {
-                            null -> snackbar.showSnackbar(
-                                message = "待办未能恢复，请重试",
-                                duration = SnackbarDuration.Short,
-                            )
-                            false -> snackbar.showSnackbar(
-                                message = "待办已变化，无法撤销",
-                                duration = SnackbarDuration.Short,
-                            )
-                            true -> Unit
+    val editorIdentity = rememberSaveable(adding, editorTaskId) { java.util.UUID.randomUUID().toString() }
+    val content: @Composable (Pair<String, TodoTask?>, Boolean) -> Unit = { editor, visible ->
+        androidx.compose.runtime.key(editor.first) {
+            TodoEditorSheet(
+                visible = visible,
+                store = store,
+                initialTask = editor.second,
+                onDismiss = ::dismissEditor,
+                onDeleted = { deleted ->
+                    scope.launch {
+                        val result = snackbar.showSnackbar(
+                            message = "已删除",
+                            actionLabel = "撤销",
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            val restored = try {
+                                store.restoreWithOrder(deleted)
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                null
+                            }
+                            when (restored) {
+                                null -> snackbar.showSnackbar(
+                                    message = "待办未能恢复，请重试",
+                                    duration = SnackbarDuration.Short,
+                                )
+                                false -> snackbar.showSnackbar(
+                                    message = "待办已变化，无法撤销",
+                                    duration = SnackbarDuration.Short,
+                                )
+                                true -> Unit
+                            }
                         }
                     }
-                }
-            },
-        )
+                },
+            )
+        }
     }
+    val editorValue = if (adding || editorTask != null) editorIdentity to editorTask else null
+    CampusRetainedSheet(editorValue, editorOrigin, content)
 }
 
 @Composable
-private fun EmptyTodoState(onAdd: () -> Unit) {
+private fun EmptyTodoState(onAdd: (CampusSheetOrigin?) -> Unit) {
+    val source = rememberCampusSheetSource()
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("暂无待办", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        com.upcpocket.app.ui.components.CampusTextButton(onClick = onAdd) { Text("添加一条") }
+        com.upcpocket.app.ui.components.CampusTextButton(onClick = { onAdd(source.capture()) }, modifier = Modifier.campusSheetSource(source)) { Text("添加一条") }
     }
 }
 
@@ -610,9 +649,10 @@ private fun TodoRow(
     completionOverride: () -> Boolean?,
     move: TodoMoveControls?,
     onToggle: () -> Unit,
-    onEdit: () -> Unit,
+    onEdit: (CampusSheetOrigin?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val editSource = rememberCampusSheetSource(title = task.title)
     val editInteractions = remember(task.id) { MutableInteractionSource() }
     val override = completionOverride()
     val pending = override != null
@@ -640,11 +680,12 @@ private fun TodoRow(
         Column(
             modifier = Modifier
                 .weight(1f)
+                .campusSheetSource(editSource)
                 .glassPressHighlight(MaterialTheme.shapes.medium, editInteractions)
                 .clickable(
                     interactionSource = editInteractions,
                     indication = LocalIndication.current,
-                    onClick = onEdit,
+                    onClick = { onEdit(editSource.capture()) },
                 )
                 .padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),

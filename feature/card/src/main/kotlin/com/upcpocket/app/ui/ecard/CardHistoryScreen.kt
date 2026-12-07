@@ -1,5 +1,6 @@
 package com.upcpocket.app.ui.ecard
 
+import com.upcpocket.app.ui.components.CampusRetainedWindow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,6 +25,7 @@ import com.upcpocket.app.ui.components.RatioSegment
 import com.upcpocket.app.ui.components.SegmentedRatioBar
 import java.math.BigDecimal
 import java.time.YearMonth
+import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.upcpocket.app.ui.components.GlassButton as Button
@@ -36,8 +38,20 @@ import com.upcpocket.app.ui.components.GlassTopAppBar as TopAppBar
 /** The host already owns native, encrypted school-account settings; this page never reads passwords. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CardHistoryScreen(client: CardHistoryClient, back: () -> Unit, accountSettings: () -> Unit) {
-    CardHistoryScreenContent(client, back, accountSettings)
+fun CardHistoryScreen(
+    client: CardHistoryClient,
+    back: () -> Unit,
+    accountSettings: () -> Unit,
+    initialMonth: YearMonth? = null,
+    initialMonthOwner: SchoolStudentIdentity? = null,
+) {
+    CardHistoryScreenContent(
+        client,
+        back,
+        accountSettings,
+        initialMonth = initialMonth,
+        initialMonthOwner = initialMonthOwner,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,6 +65,8 @@ internal fun CardHistoryScreenContent(
     onRequestSettledForTest: ((SchoolStudentIdentity) -> Unit)? = null,
     /** Test seam signals when guarded history rows enter page state, before the summary request. */
     onRowsCommittedForTest: ((SchoolStudentIdentity) -> Unit)? = null,
+    initialMonth: YearMonth? = null,
+    initialMonthOwner: SchoolStudentIdentity? = null,
 ) {
     val owner by client.studentIdentity.collectAsStateWithLifecycle()
     val account by client.accountState.collectAsStateWithLifecycle()
@@ -58,8 +74,19 @@ internal fun CardHistoryScreenContent(
     var rows by remember { mutableStateOf(emptyList<CardHistoryRow>()) }
     var summary by remember { mutableStateOf<CardHistorySummary?>(null) }
     var summaryIsPrevious by remember { mutableStateOf(false) }
-    var month by remember { mutableStateOf<YearMonth?>(null) }
-    var monthDialog by remember { mutableStateOf(false) }
+    val firstMonthOwner = remember(client, initialMonth) { owner }
+    val monthTextState = key(owner) {
+        rememberSaveable {
+            mutableStateOf(
+                initialMonth
+                    ?.takeIf { owner != null && owner == (initialMonthOwner ?: firstMonthOwner) }
+                    ?.toString(),
+            )
+        }
+    }
+    var monthText by monthTextState
+    val month = monthText?.let { value -> runCatching { YearMonth.parse(value) }.getOrNull() }
+    var monthDialog by remember(owner, account.blocksPersonalSessions) { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var loginAttempt by remember { mutableStateOf<CardHistoryInteractiveAttempt?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -70,7 +97,10 @@ internal fun CardHistoryScreenContent(
     var requestId by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val available = owner != null && !account.blocksPersonalSessions
+    var previousOwner by remember { mutableStateOf(owner) }
     LaunchedEffect(owner, account.blocksPersonalSessions) {
+        if (previousOwner != null && previousOwner != owner) monthText = null
+        previousOwner = owner
         requestId++
         loginAttempt?.let { client.cancelInteractiveLogin(it.id) }
         loginAttempt = null
@@ -211,7 +241,7 @@ internal fun CardHistoryScreenContent(
                             onClick = {
                                 if (month != null) {
                                     requestId++
-                                    month = null
+                                    monthText = null
                                     bound = null
                                     rows = emptyList()
                                     summary = null
@@ -375,23 +405,30 @@ internal fun CardHistoryScreenContent(
             }
         }
     }
-    if (monthDialog) CardHistoryMonthDialog(
-        initialMonth = month ?: YearMonth.now(),
-        onDismiss = { monthDialog = false },
-        onConfirm = { value ->
-            if (value != month) {
-                requestId++
-                month = value
-                bound = null
-                rows = emptyList()
-                summary = null
-                summaryIsPrevious = false
-                message = null
-                search = ""
+    if (available) {
+        key(owner) {
+            CampusRetainedWindow(if (monthDialog) Unit else null) { _, visible ->
+                CardHistoryMonthDialog(
+                    visible = visible,
+                    initialMonth = month ?: YearMonth.now(ZoneId.of("Asia/Shanghai")),
+                    onDismiss = { monthDialog = false },
+                    onConfirm = { value ->
+                        if (visible && value != month) {
+                            requestId++
+                            monthText = value.toString()
+                            bound = null
+                            rows = emptyList()
+                            summary = null
+                            summaryIsPrevious = false
+                            message = null
+                            search = ""
+                        }
+                        monthDialog = false
+                    },
+                )
             }
-            monthDialog = false
-        },
-    )
+        }
+    }
 
     loginAttempt?.let { attempt ->
         CardHistoryLoginDialog(

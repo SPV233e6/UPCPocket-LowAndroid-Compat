@@ -14,19 +14,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import com.upcpocket.app.ui.components.GlassDatePicker as DatePicker
-import com.upcpocket.app.ui.components.GlassDatePickerDialog as DatePickerDialog
+import com.upcpocket.app.ui.components.CampusDateTimePickerTab
+import com.upcpocket.app.ui.components.CampusDateTimePillRow
+import com.upcpocket.app.ui.components.CampusWheelDateTimePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import com.upcpocket.app.ui.components.GlassModalBottomSheet as ModalBottomSheet
 import com.upcpocket.app.ui.components.GlassOutlinedTextField as OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import com.upcpocket.app.ui.components.GlassTimePicker as TimePicker
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import com.upcpocket.app.ui.components.rememberCampusSheetInputReady
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,7 +57,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.ZoneOffset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.map
@@ -80,13 +79,13 @@ fun TodoEditorSheet(
     store: TodoStore,
     initialTask: TodoTask?,
     onDismiss: () -> Unit,
+    visible: Boolean = true,
     onDeleted: (TodoDeletedTask) -> Unit = {},
     /** 仅新增模式生效：从选中日期进入时预填的截止时点。 */
     initialDueAt: Long? = null,
 ) {
     val context = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -115,11 +114,17 @@ fun TodoEditorSheet(
     var importanceLoaded by remember(initialTask?.id) {
         mutableStateOf(initialTask == null || !supportsOrdering)
     }
-    var showDueDate by rememberSaveable(initialTask?.id) { mutableStateOf(false) }
-    var showDueTime by rememberSaveable(initialTask?.id) { mutableStateOf(false) }
-    var showReminderDate by rememberSaveable(initialTask?.id) { mutableStateOf(false) }
-    var showReminderTime by rememberSaveable(initialTask?.id) { mutableStateOf(false) }
+    var duePickerTab by rememberSaveable(initialTask?.id) {
+        mutableStateOf<CampusDateTimePickerTab?>(null)
+    }
+    var reminderPickerTab by rememberSaveable(initialTask?.id) {
+        mutableStateOf<CampusDateTimePickerTab?>(null)
+    }
     var saving by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != androidx.compose.material3.SheetValue.Hidden || !saving },
+    )
     var errorText by remember { mutableStateOf<String?>(null) }
     var access by remember { mutableStateOf(store.reminderAccess()) }
     val snapshotFlow = remember(store) {
@@ -148,7 +153,9 @@ fun TodoEditorSheet(
         access = store.reminderAccess()
     }
 
-    LaunchedEffect(Unit) {
+    val inputReady = rememberCampusSheetInputReady()
+    LaunchedEffect(visible, inputReady) {
+        if (!visible || !inputReady) return@LaunchedEffect
         withFrameNanos { }
         runCatching { focusRequester.requestFocus() }
         keyboard?.show()
@@ -234,6 +241,9 @@ fun TodoEditorSheet(
     }
 
     ModalBottomSheet(
+        visible = visible,
+        canDismiss = { !saving },
+        skipPartiallyExpanded = true,
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -300,25 +310,75 @@ fun TodoEditorSheet(
                 }
             }
 
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("提醒", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        reminderAt?.let { TodoFormat.editorTime(it, zone) } ?: "不提醒",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("提醒", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            reminderAt?.let { TodoFormat.editorTime(it, zone) } ?: "不提醒",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("todo_reminder_value"),
+                        )
+                    }
+                    com.upcpocket.app.ui.components.CampusSwitch(
+                        checked = reminderAt != null,
+                        onCheckedChange = ::toggleReminder,
+                        modifier = Modifier.testTag("todo_reminder_switch"),
                     )
                 }
-                com.upcpocket.app.ui.components.CampusSwitch(
-                    checked = reminderAt != null,
-                    onCheckedChange = ::toggleReminder,
-                    modifier = Modifier.testTag("todo_reminder_switch"),
-                )
+                if (reminderAt != null) {
+                    CampusDateTimePillRow(
+                        dateLabel = TodoFormat.fullDate(reminderAt!!, zone),
+                        timeLabel = TodoFormat.clock(reminderAt!!, zone),
+                        onDateClick = {
+                            focusManager.clearFocus()
+                            reminderPickerTab = CampusDateTimePickerTab.DATE
+                        },
+                        onTimeClick = {
+                            focusManager.clearFocus()
+                            reminderPickerTab = CampusDateTimePickerTab.TIME
+                        },
+                        dateTestTag = "todo_reminder_date",
+                        timeTestTag = "todo_reminder_time",
+                    )
+                    if (reminderAt!! <= System.currentTimeMillis()) {
+                        val alreadyFired = initialTask?.let {
+                            it.reminderAt == reminderAt && it.reminderFiredAt != null
+                        } == true
+                        Text(
+                            if (alreadyFired) {
+                                "本次提醒已发送（一次性）。"
+                            } else {
+                                "时间已过，保存后会立即提醒一次。"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (!access.notificationsEnabled) {
+                        Text(
+                            "通知权限未开启，保存后不会显示提醒。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else if (!access.exactAlarmsAllowed) {
+                        Text(
+                            "未允许精确闹钟，提醒可能延迟。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+            )
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
@@ -344,76 +404,21 @@ fun TodoEditorSheet(
                         ) { Text("清除") }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    com.upcpocket.app.ui.components.CampusOutlinedButton(
-                        onClick = {
-                            focusManager.clearFocus()
-                            showDueDate = true
-                        },
-                        modifier = Modifier.testTag("todo_due_date"),
-                    ) {
-                        Text(dueAt?.let { TodoFormat.date(it, zone) } ?: "选择日期")
-                    }
-                    com.upcpocket.app.ui.components.CampusOutlinedButton(
-                        onClick = {
-                            focusManager.clearFocus()
-                            showDueTime = true
-                        },
-                        modifier = Modifier.testTag("todo_due_time"),
-                    ) {
-                        Text(dueAt?.let { TodoFormat.clock(it, zone) } ?: "选择时间")
-                    }
-                }
-            }
-
-            if (reminderAt != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    com.upcpocket.app.ui.components.CampusOutlinedButton(
-                        onClick = {
-                            focusManager.clearFocus()
-                            showReminderDate = true
-                        },
-                        modifier = Modifier.testTag("todo_reminder_date"),
-                    ) {
-                        Text(TodoFormat.date(reminderAt!!, zone))
-                    }
-                    com.upcpocket.app.ui.components.CampusOutlinedButton(
-                        onClick = {
-                            focusManager.clearFocus()
-                            showReminderTime = true
-                        },
-                        modifier = Modifier.testTag("todo_reminder_time"),
-                    ) {
-                        Text(TodoFormat.clock(reminderAt!!, zone))
-                    }
-                }
-                if (reminderAt!! <= System.currentTimeMillis()) {
-                    val alreadyFired = initialTask?.let {
-                        it.reminderAt == reminderAt && it.reminderFiredAt != null
-                    } == true
-                    Text(
-                        if (alreadyFired) {
-                            "本次提醒已发送（一次性）。"
-                        } else {
-                            "时间已过，保存后会立即提醒一次。"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (!access.notificationsEnabled) {
-                    Text(
-                        "通知权限未开启，保存后不会显示提醒。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                } else if (!access.exactAlarmsAllowed) {
-                    Text(
-                        "未允许精确闹钟，提醒可能延迟。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                CampusDateTimePillRow(
+                    dateLabel = dueAt?.let { TodoFormat.fullDate(it, zone) },
+                    timeLabel = dueAt?.let { TodoFormat.clock(it, zone) },
+                    onDateClick = {
+                        focusManager.clearFocus()
+                        duePickerTab = CampusDateTimePickerTab.DATE
+                    },
+                    onTimeClick = {
+                        focusManager.clearFocus()
+                        duePickerTab = CampusDateTimePickerTab.TIME
+                    },
+                    placeholderLabel = "选择日期和时间",
+                    dateTestTag = "todo_due_date",
+                    timeTestTag = "todo_due_time",
+                )
             }
 
             errorText?.let {
@@ -479,121 +484,39 @@ fun TodoEditorSheet(
         }
     }
 
-    if (showDueDate) {
+    com.upcpocket.app.ui.components.CampusRetainedWindow(if (visible) duePickerTab else null) { tab, pickerVisible ->
         val dueBase = dueAt ?: currentLocalMinute(zone)
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = utcDateMillis(dueBase, zone),
-        )
-        DatePickerDialog(
-            onDismissRequest = { showDueDate = false },
-            confirmButton = {
-                com.upcpocket.app.ui.components.CampusTextButton(
-                    onClick = {
-                        pickerState.selectedDateMillis?.let { millis ->
-                            val date = Instant.ofEpochMilli(millis)
-                                .atZone(ZoneOffset.UTC)
-                                .toLocalDate()
-                            dueAt = combine(date, instantTime(dueBase, zone), zone)
-                        }
-                        showDueDate = false
-                    },
-                    modifier = Modifier.testTag("todo_due_date_confirm"),
-                ) { Text("确定") }
+        CampusWheelDateTimePickerDialog(
+            visible = pickerVisible,
+            title = "选择截止时间",
+            fieldLabel = "截止",
+            initialDate = instantDate(dueBase, zone),
+            initialTime = instantTime(dueBase, zone),
+            initialTab = tab,
+            onDismissRequest = { duePickerTab = null },
+            onConfirm = { date, time ->
+                dueAt = combine(date, time, zone)
+                duePickerTab = null
             },
-            dismissButton = {
-                com.upcpocket.app.ui.components.CampusTextButton(onClick = { showDueDate = false }) { Text("取消") }
-            },
-        ) {
-            DatePicker(state = pickerState)
-        }
-    }
-
-    if (showDueTime) {
-        val dueBase = dueAt ?: currentLocalMinute(zone)
-        val time = instantTime(dueBase, zone)
-        val timeState = rememberTimePickerState(
-            initialHour = time.hour,
-            initialMinute = time.minute,
-            is24Hour = true,
-        )
-        com.upcpocket.app.ui.components.CampusAlertDialog(
-            onDismissRequest = { showDueTime = false },
-            title = { Text("选择截止时间") },
-            text = { TimePicker(state = timeState) },
-            confirmButton = {
-                com.upcpocket.app.ui.components.CampusTextButton(
-                    onClick = {
-                        dueAt = combine(
-                            instantDate(dueBase, zone),
-                            LocalTime.of(timeState.hour, timeState.minute),
-                            zone,
-                        )
-                        showDueTime = false
-                    },
-                    modifier = Modifier.testTag("todo_due_time_confirm"),
-                ) { Text("确定") }
-            },
-            dismissButton = {
-                com.upcpocket.app.ui.components.CampusTextButton(onClick = { showDueTime = false }) { Text("取消") }
-            },
+            confirmTestTag = "todo_due_confirm",
         )
     }
 
-    if (showReminderDate) {
+    com.upcpocket.app.ui.components.CampusRetainedWindow(if (visible) reminderPickerTab else null) { tab, pickerVisible ->
         val reminder = reminderAt ?: currentLocalMinute(zone)
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = utcDateMillis(reminder, zone),
-        )
-        DatePickerDialog(
-            onDismissRequest = { showReminderDate = false },
-            confirmButton = {
-                com.upcpocket.app.ui.components.CampusTextButton(
-                    onClick = {
-                        pickerState.selectedDateMillis?.let { millis ->
-                            val date = Instant.ofEpochMilli(millis)
-                                .atZone(ZoneOffset.UTC)
-                                .toLocalDate()
-                            reminderAt = combine(date, instantTime(reminder, zone), zone)
-                        }
-                        showReminderDate = false
-                    },
-                ) { Text("确定") }
+        CampusWheelDateTimePickerDialog(
+            visible = pickerVisible,
+            title = "选择提醒时间",
+            fieldLabel = "提醒",
+            initialDate = instantDate(reminder, zone),
+            initialTime = instantTime(reminder, zone),
+            initialTab = tab,
+            onDismissRequest = { reminderPickerTab = null },
+            onConfirm = { date, time ->
+                reminderAt = combine(date, time, zone)
+                reminderPickerTab = null
             },
-            dismissButton = {
-                com.upcpocket.app.ui.components.CampusTextButton(onClick = { showReminderDate = false }) { Text("取消") }
-            },
-        ) {
-            DatePicker(state = pickerState)
-        }
-    }
-
-    if (showReminderTime) {
-        val reminder = reminderAt ?: currentLocalMinute(zone)
-        val time = instantTime(reminder, zone)
-        val timeState = rememberTimePickerState(
-            initialHour = time.hour,
-            initialMinute = time.minute,
-            is24Hour = true,
-        )
-        com.upcpocket.app.ui.components.CampusAlertDialog(
-            onDismissRequest = { showReminderTime = false },
-            title = { Text("选择提醒时间") },
-            text = { TimePicker(state = timeState) },
-            confirmButton = {
-                com.upcpocket.app.ui.components.CampusTextButton(
-                    onClick = {
-                        reminderAt = combine(
-                            instantDate(reminder, zone),
-                            LocalTime.of(timeState.hour, timeState.minute),
-                            zone,
-                        )
-                        showReminderTime = false
-                    },
-                ) { Text("确定") }
-            },
-            dismissButton = {
-                com.upcpocket.app.ui.components.CampusTextButton(onClick = { showReminderTime = false }) { Text("取消") }
-            },
+            confirmTestTag = "todo_reminder_confirm",
         )
     }
 }
@@ -614,9 +537,3 @@ private fun instantTime(epochMillis: Long, zone: ZoneId): LocalTime =
 
 private fun combine(date: LocalDate, time: LocalTime, zone: ZoneId): Long =
     date.atTime(time).atZone(zone).toInstant().toEpochMilli()
-
-private fun utcDateMillis(epochMillis: Long, zone: ZoneId): Long =
-    instantDate(epochMillis, zone)
-        .atStartOfDay(ZoneOffset.UTC)
-        .toInstant()
-        .toEpochMilli()

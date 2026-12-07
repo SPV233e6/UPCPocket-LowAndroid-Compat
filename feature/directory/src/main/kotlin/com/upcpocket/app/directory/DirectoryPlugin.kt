@@ -3,12 +3,15 @@ package com.upcpocket.app.directory
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.upcpocket.app.plugin.api.Plugin
 import com.upcpocket.app.plugin.api.PluginDescriptor
 import com.upcpocket.app.plugin.api.PluginId
+import com.upcpocket.app.plugin.ui.LocalPluginPageActive
 import com.upcpocket.app.plugin.ui.PluginEntry
 import com.upcpocket.app.plugin.ui.PluginPage
 import com.upcpocket.app.plugin.ui.PluginRouteId
@@ -34,19 +37,22 @@ public class DirectoryPlugin(
     private val appContext = context.applicationContext
     private val loadMutex = Mutex()
     private var loadedData: DirectoryData? = null
+    @Volatile private var previewEntry: DirectoryEntry.Ready? = null
+    private val facultyRepository = FacultyRepository(appContext)
 
-    override val descriptor = PluginDescriptor(
-        id = PluginId.parse("directory"),
-        version = "1.0.0",
-    )
+    override val descriptor: PluginDescriptor = DESCRIPTOR
 
     override val pluginId get() = descriptor.id
 
     override fun contribute(registry: PluginUiRegistry) {
         registry.addPage(
             PluginPage(ROUTE, pluginId) { host ->
+                val active = LocalPluginPageActive.current
                 var loadAttempt by remember { mutableIntStateOf(0) }
-                val entry by produceState<DirectoryEntry>(DirectoryEntry.Loading, loadAttempt) {
+                var previouslyLoaded by rememberSaveable { mutableStateOf(false) }
+                val initial = previewEntry.takeIf { previouslyLoaded }
+                val entry by produceState<DirectoryEntry>(initial ?: DirectoryEntry.Loading, active, loadAttempt) {
+                    if (!active || value is DirectoryEntry.Ready) return@produceState
                     value = DirectoryEntry.Loading
                     val campus = try {
                         initialCampus()
@@ -54,7 +60,10 @@ public class DirectoryPlugin(
                         null
                     }
                     value = try {
-                        DirectoryEntry.Ready(loadData(), campus)
+                        DirectoryEntry.Ready(loadData(), campus).also {
+                            previewEntry = it
+                            previouslyLoaded = true
+                        }
                     } catch (_: IOException) {
                         DirectoryEntry.Failed
                     } catch (_: IllegalArgumentException) {
@@ -71,6 +80,7 @@ public class DirectoryPlugin(
                             initialCampus = current.campus,
                             onBack = host::back,
                             onOpenMap = campusMap?.let { map -> { target -> host.open(map.select(target)) } },
+                            facultyRepository = facultyRepository,
                         )
                     }
                 }
@@ -83,11 +93,11 @@ public class DirectoryPlugin(
                 surface = UiSurface.SERVICE_DIRECTORY,
                 order = 5,
                 title = "校园通讯录",
-                subtitle = "查询学院、办事部门与联系方式",
+                subtitle = "查询学院部门、办公方式与教师官方名录",
                 icon = UiIcon.APPS,
                 route = ROUTE,
                 category = UiCategory.CAMPUS,
-                keywords = "通讯录 联系电话 单位 位置 学院 办事 部门 教务 唐岛湾 古镇口",
+                keywords = "通讯录 联系电话 单位 位置 学院 办事 部门 教务 唐岛湾 古镇口 教师 师资 老师 导师 主页 教研室",
             ),
         )
     }
@@ -103,6 +113,10 @@ public class DirectoryPlugin(
     }
 
     public companion object {
+        public val DESCRIPTOR: PluginDescriptor = PluginDescriptor(
+            id = PluginId.parse("directory"),
+            version = "1.0.0",
+        )
         public val ROUTE = PluginRouteId.parse("directory.home")
     }
 }

@@ -1,0 +1,484 @@
+{
+  "after_final_install": "2026-12-05T23:47:09+08:00",
+  "apk_sha256": "b4a785d0859e6b3a8964faa9f2dd913af99814799ea10e3a20cc12cf3ae4c739",
+  "event_count": 75,
+  "counts": [
+    {
+      "module": "CARD",
+      "action": "AUTH_STAGE",
+      "phase": "CAS_FORM",
+      "result": "OK",
+      "reason": "",
+      "detail": "CAS_FORM_ACCEPTED",
+      "count": 2
+    },
+    {
+      "module": "CARD",
+      "action": "AUTH_STAGE",
+      "phase": "CAS_GET",
+      "result": "OK",
+      "reason": "",
+      "detail": "RESPONSE_BUSINESS",
+      "count": 2
+    },
+    {
+      "module": "CARD",
+      "action": "AUTH_STAGE",
+      "phase": "CAS_POST",
+      "result": "OK",
+      "reason": "",
+      "detail": "RESPONSE_HTTP",
+      "count": 2
+    },
+    {
+      "module": "CARD",
+      "action": "AUTH_STAGE",
+      "phase": "CAS_RETURN",
+      "result": "OK",
+      "reason": "",
+      "detail": "RESPONSE_BUSINESS",
+      "count": 2
+    },
+    {
+      "module": "CARD",
+      "action": "AUTH_STAGE",
+      "phase": "CREDENTIAL_RESTORE",
+      "result": "OK",
+      "reason": "",
+      "detail": "CREDENTIAL_RECOVERED",
+      "count": 2
+    },
+    {
+      "module": "CARD",
+      "action": "AUTH_STAGE",
+      "phase": "ENTRY_GET",
+      "result": "OK",
+      "reason": "",
+      "detail": "RESPONSE_BUSINESS",
+      "count": 4
+    },
+    {
+      "module": "CARD",
+      "action": "AUTH_STAGE",
+      "phase": "ENTRY_GET",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "AUTH_REQUIRED",
+      "count": 2
+    },
+    {
+      "module": "CARD",
+      "action": "AUTH_START",
+      "phase": "CREDENTIAL_RESTORE",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "AUTH_REQUIRED",
+      "count": 2
+    },
+    {
+      "module": "CARD",
+      "action": "AUTH_STOP",
+      "phase": "CAS_FORM",
+      "result": "FAIL",
+      "reason": "SCHEMA",
+      "detail": "CAS_FORM_REJECTED",
+      "count": 2
+    },
+    {
+      "module": "CARD",
+      "action": "OPERATION_STAGE",
+      "phase": "BUSINESS_SESSION",
+      "result": "CANCELLED",
+      "reason": "UNKNOWN",
+      "detail": "CARD_IDENTITY_VERIFY",
+      "count": 1
+    },
+    {
+      "module": "CARD",
+      "action": "OPERATION_STAGE",
+      "phase": "BUSINESS_SESSION",
+      "result": "CANCELLED",
+      "reason": "UNKNOWN",
+      "detail": "CARD_RECHARGE_PREPARE",
+      "count": 1
+    },
+    {
+      "module": "CARD",
+      "action": "OPERATION_STAGE",
+      "phase": "BUSINESS_SESSION",
+      "result": "FAIL",
+      "reason": "SCHEMA",
+      "detail": "CARD_IDENTITY_VERIFY",
+      "count": 1
+    },
+    {
+      "module": "CARD",
+      "action": "OPERATION_STAGE",
+      "phase": "BUSINESS_SESSION",
+      "result": "FAIL",
+      "reason": "SCHEMA",
+      "detail": "CARD_RECHARGE_PREPARE",
+      "count": 1
+    },
+    {
+      "module": "CARD",
+      "action": "OPERATION_STAGE",
+      "phase": "BUSINESS_SESSION",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "CARD_IDENTITY_VERIFY",
+      "count": 2
+    },
+    {
+      "module": "CARD",
+      "action": "OPERATION_STAGE",
+      "phase": "BUSINESS_SESSION",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "CARD_RECHARGE_PREPARE",
+      "count": 2
+    },
+    {
+      "module": "CARD",
+      "action": "OPERATION_STAGE",
+      "phase": "PUBLISH",
+      "result": "OK",
+      "reason": "",
+      "detail": "CARD_BALANCE_QUERY",
+      "count": 1
+    },
+    {
+      "module": "CARD",
+      "action": "OPERATION_STAGE",
+      "phase": "SESSION",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "CARD_BALANCE_QUERY",
+      "count": 1
+    },
+    {
+      "module": "JWXT",
+      "action": "AUTH_COMPLETE",
+      "phase": "SESSION_ADOPT",
+      "result": "OK",
+      "reason": "",
+      "detail": "SESSION_ADOPTED",
+      "count": 1
+    },
+    {
+      "module": "JWXT",
+      "action": "AUTH_STAGE",
+      "phase": "BUSINESS_SESSION",
+      "result": "OK",
+      "reason": "",
+      "detail": "BUSINESS_CALLBACK_ACCEPTED",
+      "count": 1
+    },
+    {
+      "module": "JWXT",
+      "action": "AUTH_STAGE",
+      "phase": "CAS_FORM",
+      "result": "OK",
+      "reason": "",
+      "detail": "CAS_FORM_ACCEPTED",
+      "count": 1
+    },
+    {
+      "module": "JWXT",
+      "action": "AUTH_STAGE",
+      "phase": "CAS_RETURN",
+      "result": "OK",
+      "reason": "",
+      "detail": "CAS_CALLBACK_ACCEPTED",
+      "count": 1
+    },
+    {
+      "module": "JWXT",
+      "action": "AUTH_STAGE",
+      "phase": "CREDENTIAL_RESTORE",
+      "result": "OK",
+      "reason": "",
+      "detail": "CREDENTIAL_RECOVERED",
+      "count": 1
+    },
+    {
+      "module": "JWXT",
+      "action": "AUTH_STAGE",
+      "phase": "ENTRY_GET",
+      "result": "OK",
+      "reason": "",
+      "detail": "AUTH_REQUIRED",
+      "count": 1
+    },
+    {
+      "module": "JWXT",
+      "action": "AUTH_STAGE",
+      "phase": "PERSONAL_VERIFY",
+      "result": "OK",
+      "reason": "",
+      "detail": "PERSONAL_IDENTITY_VERIFIED",
+      "count": 1
+    },
+    {
+      "module": "JWXT",
+      "action": "AUTH_START",
+      "phase": "CREDENTIAL_RESTORE",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "AUTH_REQUIRED",
+      "count": 1
+    },
+    {
+      "module": "JWXT",
+      "action": "QUERY_COMPLETE",
+      "phase": "PUBLISH",
+      "result": "OK",
+      "reason": "",
+      "detail": "",
+      "count": 2
+    },
+    {
+      "module": "JWXT",
+      "action": "QUERY_START",
+      "phase": "BUSINESS_SESSION",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "",
+      "count": 2
+    },
+    {
+      "module": "LIBRARY",
+      "action": "AUTH_COMPLETE",
+      "phase": "",
+      "result": "FAIL",
+      "reason": "NETWORK",
+      "detail": "",
+      "count": 1
+    },
+    {
+      "module": "LIBRARY",
+      "action": "AUTH_COMPLETE",
+      "phase": "",
+      "result": "FAIL",
+      "reason": "UNKNOWN",
+      "detail": "",
+      "count": 1
+    },
+    {
+      "module": "LIBRARY",
+      "action": "AUTH_STAGE",
+      "phase": "CAS_FORM",
+      "result": "OK",
+      "reason": "",
+      "detail": "CAS_FORM_ACCEPTED",
+      "count": 1
+    },
+    {
+      "module": "LIBRARY",
+      "action": "AUTH_STAGE",
+      "phase": "CAS_POST",
+      "result": "OK",
+      "reason": "",
+      "detail": "CAS_CALLBACK_ACCEPTED",
+      "count": 1
+    },
+    {
+      "module": "LIBRARY",
+      "action": "AUTH_STAGE",
+      "phase": "CAS_POST",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "AUTH_REQUIRED",
+      "count": 1
+    },
+    {
+      "module": "LIBRARY",
+      "action": "AUTH_START",
+      "phase": "",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "",
+      "count": 2
+    },
+    {
+      "module": "LIBRARY",
+      "action": "AUTH_START",
+      "phase": "ENTRY_GET",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "AUTH_REQUIRED",
+      "count": 1
+    },
+    {
+      "module": "SERVICE_PORTAL",
+      "action": "AUTH_STAGE",
+      "phase": "SESSION_ADOPT",
+      "result": "OK",
+      "reason": "",
+      "detail": "SESSION_CLEARED",
+      "count": 3
+    },
+    {
+      "module": "TIMETABLE",
+      "action": "AUTH_COMPLETE",
+      "phase": "AUTH",
+      "result": "OK",
+      "reason": "",
+      "detail": "",
+      "count": 1
+    },
+    {
+      "module": "TIMETABLE",
+      "action": "AUTH_COMPLETE",
+      "phase": "SESSION_ADOPT",
+      "result": "OK",
+      "reason": "",
+      "detail": "SESSION_ADOPTED",
+      "count": 1
+    },
+    {
+      "module": "TIMETABLE",
+      "action": "AUTH_STAGE",
+      "phase": "BUSINESS_CALLBACK",
+      "result": "OK",
+      "reason": "",
+      "detail": "BUSINESS_CALLBACK_ACCEPTED",
+      "count": 1
+    },
+    {
+      "module": "TIMETABLE",
+      "action": "AUTH_STAGE",
+      "phase": "CAS_FORM",
+      "result": "OK",
+      "reason": "",
+      "detail": "CAS_FORM_ACCEPTED",
+      "count": 1
+    },
+    {
+      "module": "TIMETABLE",
+      "action": "AUTH_STAGE",
+      "phase": "CAS_POST",
+      "result": "OK",
+      "reason": "",
+      "detail": "CAS_CALLBACK_ACCEPTED",
+      "count": 1
+    },
+    {
+      "module": "TIMETABLE",
+      "action": "AUTH_STAGE",
+      "phase": "CAS_POST",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "AUTH_REQUIRED",
+      "count": 1
+    },
+    {
+      "module": "TIMETABLE",
+      "action": "AUTH_STAGE",
+      "phase": "CREDENTIAL_RESTORE",
+      "result": "OK",
+      "reason": "",
+      "detail": "CREDENTIAL_RECOVERED",
+      "count": 1
+    },
+    {
+      "module": "TIMETABLE",
+      "action": "AUTH_START",
+      "phase": "AUTH",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "",
+      "count": 1
+    },
+    {
+      "module": "TIMETABLE",
+      "action": "AUTH_START",
+      "phase": "CREDENTIAL_RESTORE",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "AUTH_REQUIRED",
+      "count": 1
+    },
+    {
+      "module": "TIMETABLE",
+      "action": "AUTH_START",
+      "phase": "ENTRY_GET",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "AUTH_REQUIRED",
+      "count": 1
+    },
+    {
+      "module": "TIMETABLE",
+      "action": "QUERY_COMPLETE",
+      "phase": "CACHE",
+      "result": "OK",
+      "reason": "",
+      "detail": "CACHE_SAVED",
+      "count": 2
+    },
+    {
+      "module": "TIMETABLE",
+      "action": "QUERY_COMPLETE",
+      "phase": "INDEX",
+      "result": "OK",
+      "reason": "",
+      "detail": "INDEX_OK",
+      "count": 1
+    },
+    {
+      "module": "TIMETABLE",
+      "action": "QUERY_COMPLETE",
+      "phase": "WEEK",
+      "result": "OK",
+      "reason": "",
+      "detail": "WEEK_OK",
+      "count": 1
+    },
+    {
+      "module": "TIMETABLE",
+      "action": "QUERY_START",
+      "phase": "INDEX",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "INDEX_REQUEST",
+      "count": 1
+    },
+    {
+      "module": "TIMETABLE",
+      "action": "QUERY_START",
+      "phase": "WEEK",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "WEEK_REQUEST",
+      "count": 1
+    },
+    {
+      "module": "WIDGET",
+      "action": "ACCOUNT_RESTORE_COMPLETE",
+      "phase": "",
+      "result": "OK",
+      "reason": "",
+      "detail": "",
+      "count": 2
+    },
+    {
+      "module": "WIDGET",
+      "action": "WORKER_COMPLETE",
+      "phase": "",
+      "result": "OK",
+      "reason": "",
+      "detail": "",
+      "count": 2
+    },
+    {
+      "module": "WIDGET",
+      "action": "WORKER_START",
+      "phase": "",
+      "result": "PENDING",
+      "reason": "",
+      "detail": "",
+      "count": 2
+    }
+  ]
+}

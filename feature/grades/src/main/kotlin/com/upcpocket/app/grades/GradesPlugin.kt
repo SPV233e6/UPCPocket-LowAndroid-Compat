@@ -2,6 +2,8 @@ package com.upcpocket.app.grades
 
 import android.content.Context
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.Composable
+import com.upcpocket.app.plugin.ui.PluginPageHost
 import com.upcpocket.app.account.api.SchoolAccountReferenceReader
 import com.upcpocket.app.plugin.api.Plugin
 import com.upcpocket.app.plugin.api.PluginCapability
@@ -20,22 +22,19 @@ import com.upcpocket.app.plugin.ui.UiSurface
 import com.upcpocket.app.upcauth.GradesAuthenticator
 
 object GradesCapabilities {
-    val read = capabilityKey<GradesService>("grades.read")
+    val read = capabilityKey<GradesHostAccess>("grades.read")
 }
 
 class GradesPlugin(
     context: Context,
     private val account: SchoolAccountReferenceReader,
     authenticator: GradesAuthenticator,
+    private val creditProgress: (@Composable (PluginPageHost) -> Unit)? = null,
     private val openOfficialPage: (Context) -> Unit,
 ) : Plugin, PluginUiContributor {
     private val service = GradesService(account, authenticator, context.noBackupFilesDir)
 
-    override val descriptor = PluginDescriptor(
-        id = PluginId.parse("grades"),
-        version = "1.0.0",
-        capabilities = setOf(GradesCapabilities.read.id),
-    )
+    override val descriptor: PluginDescriptor = DESCRIPTOR
 
     override val pluginId get() = descriptor.id
     override fun capabilities() = listOf(PluginCapability(GradesCapabilities.read, service))
@@ -49,6 +48,7 @@ class GradesPlugin(
                 onBack = host::back,
                 onOpenAccount = host::openSchoolAccountSettings,
                 onOpenOfficialPage = { openOfficialPage(context) },
+                creditProgress = creditProgress?.let { content -> { content(host) } },
             )
         })
         registry.addEntry(
@@ -68,6 +68,11 @@ class GradesPlugin(
     }
 
     companion object {
+        val DESCRIPTOR: PluginDescriptor = PluginDescriptor(
+            id = PluginId.parse("grades"),
+            version = "1.0.0",
+            capabilities = setOf(GradesCapabilities.read.id),
+        )
         val ROUTE = PluginRouteId.parse("grades.home")
     }
 }

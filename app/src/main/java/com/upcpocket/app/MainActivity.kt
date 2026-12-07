@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.core.view.WindowCompat
@@ -24,6 +25,8 @@ import com.upcpocket.app.data.prefs.UiPrefs
 import com.upcpocket.app.todo.TodoLaunchContract
 import com.upcpocket.app.ui.components.GlassEnvironment
 import com.upcpocket.app.ui.nav.AppNav
+import com.upcpocket.app.ui.theme.CustomCardBackground
+import com.upcpocket.app.ui.theme.LocalCustomCardBackground
 import com.upcpocket.app.ui.theme.LocalUiStyle
 import com.upcpocket.app.ui.theme.UpcPocketTheme
 import com.upcpocket.app.widget.WidgetLaunchTarget
@@ -55,7 +58,7 @@ class MainActivity : ComponentActivity() {
             widgetTarget.value = null
         }
 
-        // 更新提示只做短 Toast，不弹 Dialog、不阻断登录/预约；是否每天检查由控制器门闩决定。
+        // 检查结果、错误及取消等短消息统一由 Activity 显示；更新弹窗由 AppNav 中的宿主门控。
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 AppGraph.updates.notices.collect { message ->
@@ -78,7 +81,26 @@ class MainActivity : ComponentActivity() {
             ) {
                 value = AppGraph.customBackgroundStore.loadBitmap()
             }
-            CompositionLocalProvider(LocalUiStyle provides prefs.uiStyle) {
+            val cardBackgroundRevision by AppGraph.customCardBackgroundStore.revision
+                .collectAsStateWithLifecycle()
+            val cardBackgroundImage by produceState<ImageBitmap?>(
+                initialValue = null,
+                key1 = cardBackgroundRevision,
+            ) {
+                value = AppGraph.customCardBackgroundStore.loadBitmap()
+            }
+            val customCardBackground = remember(cardBackgroundImage, prefs.customCardBackgroundOpacity) {
+                cardBackgroundImage?.let { image ->
+                    CustomCardBackground(
+                        image = image,
+                        opacity = prefs.customCardBackgroundOpacity,
+                    )
+                }
+            }
+            CompositionLocalProvider(
+                LocalUiStyle provides prefs.uiStyle,
+                LocalCustomCardBackground provides customCardBackground,
+            ) {
                 UpcPocketTheme(
                     darkMode = prefs.darkMode,
                     preset = prefs.themePreset,
@@ -107,7 +129,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // 前台每天最多一次；控制器在发请求前写日期门闩。只取清单/签名元数据。
+        // 每次冷启动/回到前台触发一次；控制器按开关和短内存窗口去重，只取清单/签名元数据。
         AppGraph.onAppForeground()
     }
 

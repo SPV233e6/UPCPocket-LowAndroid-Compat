@@ -45,6 +45,8 @@ import com.upcpocket.app.data.power.ElectricityProtocol
 import com.upcpocket.app.data.power.ElectricityResult
 import com.upcpocket.app.platform.RefreshInvalidatedException
 import com.upcpocket.app.power.PowerService
+import com.upcpocket.app.ui.components.campusTitleFocus
+import com.upcpocket.app.plugin.ui.LocalPluginPageActive
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -72,7 +74,12 @@ fun TangdaowanElectricityScreen(service: PowerService, onBack: () -> Unit) {
         containerColor = com.upcpocket.app.ui.theme.appScaffoldContainerColor(),
         topBar = {
             com.upcpocket.app.ui.components.CampusTopAppBar(
-                title = { Text("唐岛湾电费") },
+                title = {
+                    Text(
+                        "唐岛湾电费",
+                        modifier = Modifier.campusTitleFocus(active = LocalPluginPageActive.current),
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -110,6 +117,7 @@ internal fun TangdaowanElectricityContent(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    val pageActive = LocalPluginPageActive.current
     val snapshot by service.snapshot.collectAsStateWithLifecycle(initialValue = null)
     val savedInput by service.savedInput
         .collectAsStateWithLifecycle(initialValue = null)
@@ -199,12 +207,20 @@ internal fun TangdaowanElectricityContent(
         room = last.room
         hydrated = true
     }
-    LaunchedEffect(Unit) {
-        if (buildings.isEmpty() && !buildingsLoading) loadBuildings()
+    var attemptedInitialBuildingsLoad by remember { mutableStateOf(false) }
+    LaunchedEffect(pageActive) {
+        if (pageActive && !attemptedInitialBuildingsLoad) {
+            attemptedInitialBuildingsLoad = true
+            if (buildings.isEmpty() && !buildingsLoading) loadBuildings()
+        }
     }
-    LaunchedEffect(Unit) {
-        // 先把上次成功快照读进共享 Flow，页面进入即可显示最近一次结果。
-        service.cached()
+    var cacheLoaded by remember(service) { mutableStateOf(false) }
+    LaunchedEffect(service, pageActive) {
+        if (pageActive && !cacheLoaded) {
+            // 先把上次成功快照读进共享 Flow，页面进入即可显示最近一次结果。
+            service.cached()
+            cacheLoaded = true
+        }
     }
 
     fun runQuery() {
@@ -247,8 +263,9 @@ internal fun TangdaowanElectricityContent(
         }
     }
 
-    if (showPicker) {
+    com.upcpocket.app.ui.components.CampusRetainedWindow(Unit.takeIf { showPicker }) { _, visible ->
         com.upcpocket.app.ui.components.CampusAlertDialog(
+            visible = visible,
             onDismissRequest = { showPicker = false },
             title = { Text("选择楼号") },
             text = {
@@ -372,15 +389,6 @@ internal fun TangdaowanElectricityContent(
             singleLine = true,
             enabled = !loading,
             modifier = Modifier.fillMaxWidth(),
-            supportingText = {
-                Text(
-                    when {
-                        building.isBlank() -> "先选楼号，再填房间号。"
-                        room.isBlank() -> "填写房间号后查询。"
-                        else -> "当前目标：$building · ${room.trim()}。清除记录也会清除组件数据。"
-                    },
-                )
-            },
         )
 
         com.upcpocket.app.ui.components.CampusButton(

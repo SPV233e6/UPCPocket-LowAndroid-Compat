@@ -2,41 +2,72 @@
 
 # UPC Pocket 低版本安卓兼容版
 
-基于 [UPC Pocket](https://github.com/dlam12138/UPCPocket) 适配低版本安卓。当前版本 2.1.1 最低支持 Android 9（API 28）。
+基于 [UPC Pocket](https://github.com/dlam12138/UPCPocket)，最低支持 **Android 9（API 28）**。
 
-[**下载兼容版 APK**](https://github.com/SPV233e6/UPCPocket-LowAndroid-Compat/releases/latest) · [用户手册](https://github.com/SPV233e6/UPCPocket-LowAndroid-Compat/blob/f34f0640d4ce72634e614510622db0bb99956144/docs/USER-GUIDE.md) · [隐私说明](https://github.com/SPV233e6/UPCPocket-LowAndroid-Compat/blob/f34f0640d4ce72634e614510622db0bb99956144/docs/PRIVACY.md)
+[**下载兼容版 APK**](https://github.com/SPV233e6/UPCPocket-LowAndroid-Compat/releases) · [2.2.0 兼容方案与验收](docs/releases/2.2.0/COMPAT.md) · [上游用户手册](https://github.com/dlam12138/UPCPocket/blob/v2.2.0/docs/USER-GUIDE.md) · [上游隐私说明](https://github.com/dlam12138/UPCPocket/blob/v2.2.0/docs/PRIVACY.md)
 
 </div>
 
-## 主要功能
+开发资料按版本归档，目录及共用文件说明见[开发文档索引](docs/README.md)。
 
-| 功能 | 可以做什么 |
+当前源码基于上游 **2.2.0**，兼容版版本号为 `2.2.0-api28`（56）。校园网追加测试及 12-07 人工验收已收尾，保留下文列出的已知问题。详见[人工验收清单](docs/releases/2.2.0/MANUAL.md)及[追加验收](docs/releases/2.2.0/CAMPUS.md)；已公开发布的版本与下载附件以本仓库 Releases 为准。
+
+## 2.2.0 更新
+
+| 功能 | 变化 |
 | --- | --- |
-| 课表与学习 | 在首页看今日课程，在课表页看一周。已同步的课表可离线查看。服务页集中提供学习平台和教务网页入口。 |
-| 地图与通讯录 | 在唐岛湾和古镇口搜索地点，预览步行、骑行路线。骑行接步行时会标出下车点。前台导航需定位，古镇口西区路网待补。通讯录可查公开电话及地址。 |
-| 校园生活 | 查校园卡余额和本人流水、微信充值、查宿舍电量、找空闲教室和图书馆座位。古镇口电量通过学校网页查询。场馆预约在学校公众号办理。 |
-| 校园办事 | 石光可查活动、学分学时与参与记录。e站通可查办事指南和本人事项。 |
-| 待办与专注 | 本机待办支持截止时间与一次性提醒，可从课表页移到专注页。专注页提供番茄钟、记录与统计。 |
-| 桌面组件 | 今日课表、校园卡、电量、待办和 4×4「本周课表」。 |
+| 教务系统 | 服务页新增只读教务工作台，按需查询成绩明细、考试等级、学业方案、教务周历、选课进度、教室排课、学籍毕业及教务通知。需要本人学校账号和可访问学校服务的网络。选课、报名及申请仍在学校网页办理。 |
+| 公开培养方案 | 免登录离线查看 2024–2026 级培养方案，按年级、学院、专业筛选，查询课程、建议学期、学分结构及培养要求。内置资料是版本快照，以学校正式文件为准。 |
+| 校园通讯录 | 增加教师名录，可按学院和关键词查找公开资料；学校网页入口需要网络。 |
+| 首页与外观 | 首页布局、校园卡和导航交互更新，增加“石油大学”风格、首页设置及独立校园卡背景。 |
+| 课表与校园卡 | 课表优先显示本机缓存，需要更新时主动刷新。校园卡增加余额详情、历史与消费汇总。 |
+| 既有功能 | 保留成绩与学分、卓越楼离线平面图、两校区地图、待办与个人日程、专注计时、校园服务和桌面组件。 |
 
-> 2.1.1 新增功能。「服务 → 学习与空间 → 卓越楼平面图」可离线查看古镇口卓越教学楼 A、B 区，切换楼层、缩放图面并查找房号。同一分类下的「成绩与学分」可在应用内同步本人教务成绩，查看已同步学期的绩点、学分总览和课程明细，也可固定到首页。可在「设置 → 应用 → 首页纪念日」设置正计时或倒计时，在首页日期下方查看。可从课表或日程待办添加带起止时间的本机个人日程，首页「今日安排」同时显示当天的课程和个人日程。「设置 → 桌面组件」新增「今明课表」，可在桌面并排查看已同步的今明课程。课表和专注的日程待办可在原行勾选或取消完成。「全部待办」可按日期、重要程度或手动排序，日程待办沿用所选模式。外观支持自定义背景图与取色卡。开启「设置 → 应用 → 允许拖动卡片」后，可长按调整首页和课表的卡片顺序。该开关默认关闭。课表页顶部还可在「全部 / 仅看课程」间切换，选择按本机记住。 [2.1.1 更新计划](https://github.com/SPV233e6/UPCPocket-LowAndroid-Compat/blob/f34f0640d4ce72634e614510622db0bb99956144/docs/design/2.1.1-update-plan.md)
+上述功能来自上游，本仓库集中维护旧 Android 兼容性。校园网查询、数据对账、付款与实际预约的本轮验证范围见验收记录。
 
-## 开始使用
+## 安装与升级
 
-1. **安装。** 在本仓库的 Releases 页面展开 Assets，下载 APK 并按系统提示安装。已安装 2.1.0 兼容版的用户可以覆盖升级。
-2. **同步课表。** 在「首页 → 设置 → 学校账号」保存本人账号和密码，再回到课表页点右上角刷新。账密加密保存在本机，校园查询直连对应学校服务。
-3. **按需设置。** 在「首页 → 设置 → 校园」选常用校区，长按桌面空白处添加小组件。课表组件使用已同步的课程。
+1. 打开本仓库 Releases，在 Assets 中下载兼容版 `.apk`，不要下载自动生成的源码 ZIP 来安装。
+2. 已安装本仓库 2.0.9、2.1.0 或 2.1.1 兼容版时，可使用同一发行签名的新版 APK **覆盖安装**。无需先卸载；卸载会清除本机数据。本轮实际覆盖测试的起点为 2.1.1。
+3. 首次使用可在设置中保存本人学校账号，在课表页主动刷新。已同步内容可离线查看；联网查询受学校网络、账号和服务状态影响。
 
-## 开发
+兼容版包名保持 `com.upcpocket.next.api29`，名称为“UPC Pocket 兼容版”。包名中的 `api29` 是历史命名，实际最低系统为 API 28。与原版可并存，两者的数据及签名独立，不能互相覆盖升级。鸿蒙设备需要具有相应 Android 应用兼容能力；“鸿蒙 3”这一名称本身不能替代 API 等级检查。
 
-使用 JDK 17 或以上版本及 Android SDK 36。在 Windows 仓库根目录运行 `./gradlew.bat :app:assembleDebug` 构建调试 APK。
+本发行线采用**手动下载 APK 更新**。“关于 → 兼容版更新”打开本仓库发布页，不使用原版的自动更新清单。
+
+## 旧系统适配
+
+- Android 9–11 保留固定浅深配色和预设颜色；壁纸动态取色从 Android 12 起可用。
+- 保留旧系统桌面组件的文字着色、待办点击及今明课表尺寸处理。
+- 精确闹钟授权、定位、图片保存、系统栏和安装回调按系统能力调用。
+- 2.2.0 补齐关闭动画时的底部弹层兼容接口，并隔离原版更新源。
+- 教务及图书馆认证允许连接失败时尝试其他地址，发送 HTTP 后阻止自动重放；不关闭证书校验。
+
+API 28/29 的验证不能代替所有机型验收。提醒是否准时还受系统通知权限及厂商后台管理影响；校园网未通过项和需要人工核验的项目单独列在[验收记录](docs/releases/2.2.0/COMPAT.md)。
+
+最终 Release、模块边界和签名检查通过；1,933 项测试中 1,931 通过、2 项真实网络用例跳过。已在 API 28 模拟器及鸿蒙 3 / API 29 真机验证安装、离线缓存、主题、弹层、课表组件及 USB 供电解锁条件下自然跨午夜换日。人工续测确认唐岛湾预约/取消及记录、成绩对账、课表与组件、余额/电量、普通锁屏提醒、定位路线查询和大字体所测页面正常。
+
+**已知未通过：** 超星东区预约验证页闪回、求是提交后退出登录、e站通在办加载失败，以及重启后锁屏提醒延迟至手动解锁（启动管理三项已开启）。另有求是外层余座跨日数字不变的显示疑点。流水/充值按维护者接口关闭反馈跳过，月度受阻；隔夜、锁屏跨午夜及现场签到跳过，其他实体机未覆盖。完整条件见[人工验收清单](docs/releases/2.2.0/MANUAL.md)，不代表所有校园服务通过。
+
+## 构建
+
+本轮使用 JDK 21、Android SDK 36、Gradle 8.13、AGP 8.13.2；Java/Kotlin 编译目标为 17。运行时依赖沿用上游 2.2.0 的版本，构建工具链保留已验证的兼容版组合。
+
+在仓库根目录配置本机 `local.properties` 的 `sdk.dir`，然后执行：
+
+```powershell
+.\gradlew.bat checkModuleBoundaries :app:assembleDebug
+.\gradlew.bat testDebugUnitTest :core:account-api:test :core:plugin-api:test :core:plugin-runtime:test
+```
+
+调试 APK 位于 `app/build/outputs/apk/debug/`。没有发行密钥时，调试签名不能覆盖用户的发行版，请使用独立测试设备或模拟器。
+
+Release 需要仓库外长期签名密钥，以及本机忽略的 `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`）。配置后运行 `.\gradlew.bat :app:assembleRelease`。密钥及密码不得提交。发布前应对同一份 APK 完成证书、版本、最低系统及真机验收。
 
 ## 许可与致谢
 
-项目基于 ZZUPocket 演进，保留上游版权与 MIT 许可证。 [ZZUPocket](https://github.com/3beuml/ZZUPocket) · [MIT 许可证](LICENSE)
+基于 [UPC Pocket](https://github.com/dlam12138/UPCPocket) 和 [ZZUPocket](https://github.com/3beuml/ZZUPocket) 演进，保留上游版权与 [MIT 许可证](LICENSE)。兼容版由 SPV233e6 独立维护与分发。
 
-校园地图及派生路网使用 © OpenStreetMap contributors 数据，按 ODbL 1.0 分发。 [地图数据来源与许可](https://github.com/SPV233e6/UPCPocket-LowAndroid-Compat/blob/f34f0640d4ce72634e614510622db0bb99956144/docs/adr/007-offline-campus-navigation.md)
+校园地图及派生路网使用 © OpenStreetMap contributors 数据，按 ODbL 1.0 分发。[地图数据来源与许可](https://github.com/dlam12138/UPCPocket/blob/v2.2.0/docs/adr/007-offline-campus-navigation.md)
 
-感谢 @kujochisaki3378 提出时间优先筛选和个人隐藏的建议，感谢 PR #5 作者贡献校园卡原生微信充值，感谢 Lycoris 贡献网页设计与课表导入。 [Issue #1](https://github.com/dlam12138/UPCPocket/issues/1) · [PR #5](https://github.com/dlam12138/UPCPocket/pull/5) · [PR #16](https://github.com/dlam12138/UPCPocket/pull/16)
-
-感谢或许是小鸡、讨厌星期四和油利奈绪的反馈与调试支持。 [贡献与反馈致谢](https://github.com/SPV233e6/UPCPocket-LowAndroid-Compat/blob/f34f0640d4ce72634e614510622db0bb99956144/docs/releases/2.0.8-notice.md#致谢)
+感谢上游作者、贡献者以及参与反馈和真机调试的使用者。[上游贡献者记录](https://github.com/dlam12138/UPCPocket/blob/v2.2.0/docs/CONTRIBUTORS.md)

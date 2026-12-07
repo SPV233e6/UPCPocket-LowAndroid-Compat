@@ -1,0 +1,48 @@
+{
+  "apk_version": "2.2.0-api28/56",
+  "flow": "Chaoxing seat confirmation open and cancel; no submit",
+  "observations": [
+    {
+      "tag": "first_open_still_visible",
+      "device_time": "2026-12-07_15:11:46_+0800",
+      "packages": [
+        "com.upcpocket.next.api29"
+      ],
+      "confirmation_visible": true,
+      "cancel_visible": true,
+      "pid": "32105"
+    },
+    {
+      "tag": "first_cancelled",
+      "device_time": "2026-12-07_15:11:50_+0800",
+      "packages": [
+        "com.upcpocket.next.api29"
+      ],
+      "confirmation_visible": false,
+      "cancel_visible": false,
+      "pid": "32105"
+    },
+    {
+      "tag": "second_open",
+      "device_time": "2026-12-07_15:11:56_+0800",
+      "packages": [
+        "com.upcpocket.next.api29"
+      ],
+      "confirmation_visible": true,
+      "cancel_visible": true,
+      "pid": "32105"
+    },
+    {
+      "tag": "second_cancelled",
+      "device_time": "2026-12-07_15:12:01_+0800",
+      "packages": [
+        "com.upcpocket.next.api29"
+      ],
+      "confirmation_visible": false,
+      "cancel_visible": false,
+      "pid": "32105"
+    }
+  ],
+  "fatal_process_markers": 0,
+  "reservation_submit_clicked": false
+}

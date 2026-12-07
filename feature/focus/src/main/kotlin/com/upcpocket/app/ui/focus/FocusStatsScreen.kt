@@ -45,8 +45,10 @@ import com.upcpocket.app.domain.FocusSummary
 import com.upcpocket.app.domain.FocusTotals
 import com.upcpocket.app.domain.TagTotal
 import com.upcpocket.app.focus.FocusService
+import com.upcpocket.app.plugin.ui.LocalPluginPageActive
 import com.upcpocket.app.ui.components.ChartBarItem
 import com.upcpocket.app.ui.components.DailyBarChart
+import com.upcpocket.app.ui.components.campusTitleFocus
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -75,12 +77,18 @@ fun FocusStatsScreen(
     val streak = remember(secondsByDay, today) { FocusHeatmap.streak(secondsByDay, today) }
 
     var selectedDay by remember { mutableStateOf<LocalDate?>(null) }
+    val active = LocalPluginPageActive.current
 
     Scaffold(
         containerColor = com.upcpocket.app.ui.theme.appScaffoldContainerColor(),
         topBar = {
             com.upcpocket.app.ui.components.CampusTopAppBar(
-                title = { Text("学习统计") },
+                title = {
+                    Text(
+                        "学习统计",
+                        Modifier.campusTitleFocus(active = active),
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -160,11 +168,6 @@ private fun OverviewCard(summary: FocusSummary, streak: Int) {
                     modifier = Modifier.weight(1f),
                 )
             }
-            Text(
-                text = "每天从 04:00 起算。",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
@@ -183,16 +186,12 @@ private fun BigStat(label: String, value: String, modifier: Modifier = Modifier)
 
 @Composable
 private fun SelectedDayLine(day: LocalDate?, secondsByDay: Map<LocalDate, Int>) {
-    val text = if (day == null) {
-        "点格子查看当天。"
-    } else {
-        val weekday = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.CHINA)
-        val fmt = DateTimeFormatter.ofPattern("M月d日")
-        val seconds = secondsByDay[day] ?: 0
-        "${day.format(fmt)} $weekday · ${FocusStats.humanDuration(seconds)}"
-    }
+    if (day == null) return
+    val weekday = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.CHINA)
+    val fmt = DateTimeFormatter.ofPattern("M月d日")
+    val seconds = secondsByDay[day] ?: 0
     Text(
-        text = text,
+        text = "${day.format(fmt)} $weekday · ${FocusStats.humanDuration(seconds)}",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp),

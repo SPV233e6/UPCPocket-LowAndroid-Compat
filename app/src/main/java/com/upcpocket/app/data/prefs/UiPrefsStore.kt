@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.upcpocket.app.curriculum.CurriculumTarget
 import com.upcpocket.app.designsystem.DEFAULT_CUSTOM_BACKGROUND_OPACITY
 import com.upcpocket.app.designsystem.DEFAULT_CUSTOM_THEME_SEED_ARGB
 import com.upcpocket.app.designsystem.DarkMode
@@ -21,6 +22,8 @@ import com.upcpocket.app.designsystem.normalizeOpaqueSeedArgb
 import com.upcpocket.app.designsystem.sanitizeCustomBackgroundOpacity
 import com.upcpocket.app.timetable.TimetableDisplayMode
 import com.upcpocket.app.timetable.TimetableModuleId
+import com.upcpocket.app.ui.components.mergeReorderedSubset
+import com.upcpocket.app.ui.components.normalizeModuleOrder
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -38,6 +41,8 @@ data class UiPrefs(
     val customThemeSeedArgb: Int = DEFAULT_CUSTOM_THEME_SEED_ARGB,
     /** 自定义背景图可见度（0.15..0.90），越高图片越清晰、遮罩越轻。 */
     val customBackgroundOpacity: Float = DEFAULT_CUSTOM_BACKGROUND_OPACITY,
+    /** 校园卡余额卡片自定义背景图可见度（0.15..0.90）。 */
+    val customCardBackgroundOpacity: Float = DEFAULT_CUSTOM_BACKGROUND_OPACITY,
     /** 深浅色（默认跟随系统） */
     val darkMode: DarkMode = DarkMode.SYSTEM,
     /** Launcher widget background; independent from the app's Compose style. */
@@ -74,8 +79,8 @@ data class UiPrefs(
      * M2 起仅用于账号设置提示/迁移清理，不再作为余额查询来源；账号绑定后删除。
      */
     val cardStudentId: String = "",
-    /** 应用内界面风格；独立于桌面组件，旧安装和未知取值保持 Material 3。旧候选的 `ui_style` 键不读取也不清除。 */
-    val uiStyle: UiStyle = UiStyle.MATERIAL3,
+    /** 应用内界面风格；独立于桌面组件，缺键与未知取值默认石油大学风格。旧候选的 `ui_style` 键不读取也不清除。 */
+    val uiStyle: UiStyle = UiStyle.UPC,
     /**
      * 日程待办显示在课表页还是专注页。
      *
@@ -85,6 +90,18 @@ data class UiPrefs(
     val todoHostPlacement: TodoHostPlacement = TodoHostPlacement.TIMETABLE,
     /** 首页模块上下排序偏好；缺键或未知值回退 [HomeModuleId.DEFAULT_ORDER]。 */
     val homeModuleOrder: List<HomeModuleId> = HomeModuleId.DEFAULT_ORDER,
+    /** 首页隐藏的模块集合；缺键默认为空集，不随学校账号清理。 */
+    val hiddenHomeModules: Set<HomeModuleId> = emptySet(),
+    /** 首页校园账户数值是否防窥；只影响本机展示，不清理、不改变业务缓存。 */
+    val homeOverviewMasked: Boolean = false,
+    /** 是否显示首页时段头图；自定义背景存在时仍由页面自动退让。 */
+    val homeHeroBannerEnabled: Boolean = true,
+    /** 首页座右铭显示开关；复用既有 `home_poem_enabled` 键，缺键默认显示，不随学校账号清理。 */
+    val homeMottoEnabled: Boolean = true,
+    /** 首页座右铭内容来源；缺键或未知值回退 [HomeMottoMode.RANDOM_POEM]。 */
+    val homeMottoMode: HomeMottoMode = HomeMottoMode.RANDOM_POEM,
+    /** 首页自定义座右铭文本；关闭或切回随机诗句时保留，不随学校账号清理。 */
+    val homeCustomMotto: String = "",
     /** 课表页模块上下排序偏好；缺键或未知值回退 [TimetableModuleId.DEFAULT_ORDER]。 */
     val timetableModuleOrder: List<TimetableModuleId> = TimetableModuleId.DEFAULT_ORDER,
     /**
@@ -140,6 +157,7 @@ class UiPrefsStore internal constructor(
             customThemeSeedArgb = p[KEY_CUSTOM_THEME_SEED]?.let(::normalizeOpaqueSeedArgb)
                 ?: DEFAULT_CUSTOM_THEME_SEED_ARGB,
             customBackgroundOpacity = sanitizeCustomBackgroundOpacity(p[KEY_CUSTOM_BACKGROUND_OPACITY]),
+            customCardBackgroundOpacity = sanitizeCustomBackgroundOpacity(p[KEY_CUSTOM_CARD_BACKGROUND_OPACITY]),
             darkMode = p[KEY_DARK_MODE]?.let { runCatching { DarkMode.valueOf(it) }.getOrNull() }
                 ?: DarkMode.SYSTEM,
             widgetAppearance = appearance,
@@ -157,9 +175,15 @@ class UiPrefsStore internal constructor(
             cardStudentId = p[KEY_CARD_STUDENT_ID].orEmpty(),
             preferredCampus = PreferredCampus.fromStoredValue(p[KEY_PREFERRED_CAMPUS]),
             uiStyle = p[KEY_UI_STYLE]?.let { runCatching { UiStyle.valueOf(it) }.getOrNull() }
-                ?: UiStyle.MATERIAL3,
+                ?: UiStyle.UPC,
             todoHostPlacement = TodoHostPlacement.fromStoredValue(p[KEY_TODO_HOST_PLACEMENT]),
             homeModuleOrder = HomeModuleId.fromStoredValue(p[KEY_HOME_MODULE_ORDER]),
+            hiddenHomeModules = HomeModuleId.fromStoredHiddenModules(p[KEY_HOME_HIDDEN_MODULES]),
+            homeOverviewMasked = p[KEY_HOME_OVERVIEW_MASKED] ?: false,
+            homeHeroBannerEnabled = p[KEY_HOME_HERO_BANNER_ENABLED] ?: true,
+            homeMottoEnabled = p[KEY_HOME_POEM_ENABLED] ?: true,
+            homeMottoMode = HomeMottoMode.fromStoredValue(p[KEY_HOME_MOTTO_MODE]),
+            homeCustomMotto = normalizeHomeCustomMotto(p[KEY_HOME_CUSTOM_MOTTO].orEmpty()),
             timetableModuleOrder = TimetableModuleId.fromStoredValue(p[KEY_TIMETABLE_MODULE_ORDER]),
             timetableDisplayMode = TimetableDisplayMode.fromStoredValue(
                 p[KEY_TIMETABLE_DISPLAY_MODE],
@@ -174,6 +198,26 @@ class UiPrefsStore internal constructor(
                 visible = p[KEY_HOME_ANNIVERSARY_VISIBLE] ?: false,
             ),
         )
+    }
+
+    /** 用户主动选择的公开方案标识，独立于学校账号。 */
+    val curriculumTarget: Flow<CurriculumTarget?> = store.data.map { p ->
+        val cohort = p[KEY_CURRICULUM_COHORT]?.takeIf { it.isNotBlank() }
+        val college = p[KEY_CURRICULUM_COLLEGE]?.takeIf { it.isNotBlank() }
+        val major = p[KEY_CURRICULUM_MAJOR]?.takeIf { it.isNotBlank() }
+        if (cohort == null || college == null || major == null) null else CurriculumTarget(
+            cohort, college, major, p[KEY_CURRICULUM_DIRECTION]?.takeIf { it.isNotBlank() },
+        )
+    }
+
+    suspend fun saveCurriculumTarget(target: CurriculumTarget) = store.edit { p ->
+        require(target.cohort.isNotBlank() && target.collegeId.isNotBlank() && target.majorId.isNotBlank())
+        p[KEY_CURRICULUM_COHORT] = target.cohort
+        p[KEY_CURRICULUM_COLLEGE] = target.collegeId
+        p[KEY_CURRICULUM_MAJOR] = target.majorId
+        val direction = target.directionCode
+        if (direction.isNullOrBlank()) p.remove(KEY_CURRICULUM_DIRECTION)
+        else p[KEY_CURRICULUM_DIRECTION] = direction
     }
 
     suspend fun togglePinnedService(entryId: String) = store.edit { p ->
@@ -226,6 +270,11 @@ class UiPrefsStore internal constructor(
         p[KEY_CUSTOM_BACKGROUND_OPACITY] = sanitizeCustomBackgroundOpacity(opacity)
     }
 
+    /** 保存校园卡余额卡片自定义背景可见度；自动限制在保证可读性的区间。 */
+    suspend fun setCustomCardBackgroundOpacity(opacity: Float) = store.edit { p ->
+        p[KEY_CUSTOM_CARD_BACKGROUND_OPACITY] = sanitizeCustomBackgroundOpacity(opacity)
+    }
+
     suspend fun setDarkMode(v: DarkMode) = store.edit { p -> p[KEY_DARK_MODE] = v.name }
 
     /** 只保存本机默认展示校区；不触发任何校园请求。 */
@@ -242,14 +291,61 @@ class UiPrefsStore internal constructor(
     suspend fun setModuleReorderEnabled(v: Boolean) =
         store.edit { p -> p[KEY_MODULE_REORDER_ENABLED] = v }
 
+    /** 本机首页模块显隐；一笔 edit 同时读取并更新稳定 ID 集合。 */
+    suspend fun setHomeModuleVisible(module: HomeModuleId, visible: Boolean) = store.edit { p ->
+        val hidden = HomeModuleId.fromStoredHiddenModules(p[KEY_HOME_HIDDEN_MODULES])
+            .toMutableSet()
+        if (visible) hidden.remove(module) else hidden.add(module)
+        if (hidden.isEmpty()) {
+            p.remove(KEY_HOME_HIDDEN_MODULES)
+        } else {
+            p[KEY_HOME_HIDDEN_MODULES] = hidden.mapTo(linkedSetOf()) { it.name }
+        }
+    }
+
     /**
-     * 只保存首页模块排序偏好；不触发校园请求或影响其他业务数据。
+     * 只保存本次实际可见且可拖动的首页模块顺序；不触发校园请求或影响业务数据。
      *
-     * 在同一个 edit 内复核开关，丢弃关闭开关后才到达的拖动回调。
+     * 同一 edit 内复核拖动开关与最新隐藏集合。隐藏项和未参与本次拖动的固定槽位
+     * 保持当前位置，避免显隐变化与迟到的排序回调互相覆盖。
      */
-    suspend fun setHomeModuleOrder(order: List<HomeModuleId>) = store.edit { p ->
+    suspend fun setHomeModuleOrder(reorderedVisible: List<HomeModuleId>) = store.edit { p ->
         if (p[KEY_MODULE_REORDER_ENABLED] != true) return@edit
-        p[KEY_HOME_MODULE_ORDER] = HomeModuleId.toStoredValue(order)
+        val hidden = HomeModuleId.fromStoredHiddenModules(p[KEY_HOME_HIDDEN_MODULES])
+        val currentOrder = HomeModuleId.fromStoredValue(p[KEY_HOME_MODULE_ORDER])
+        val available = HomeModuleId.DEFAULT_ORDER.toSet()
+        val seen = linkedSetOf<HomeModuleId>()
+        reorderedVisible.forEach { module ->
+            if (module in available && module !in hidden) seen.add(module)
+        }
+        val merged = mergeReorderedSubset(currentOrder, seen.toList())
+        p[KEY_HOME_MODULE_ORDER] = HomeModuleId.toStoredValue(merged)
+    }
+
+    /** 防窥开关只保存在本机外观偏好，不触碰校园账号或余额缓存。 */
+    suspend fun setHomeOverviewMasked(v: Boolean) =
+        store.edit { p -> p[KEY_HOME_OVERVIEW_MASKED] = v }
+
+    /** 头图开关只影响首页绘制；存在自定义背景时首页会自动退让。 */
+    suspend fun setHomeHeroBannerEnabled(v: Boolean) =
+        store.edit { p -> p[KEY_HOME_HERO_BANNER_ENABLED] = v }
+
+    /** 座右铭开关只控制首页显示；关闭时保留已选模式与自定义文案。 */
+    suspend fun setHomeMottoEnabled(v: Boolean) =
+        store.edit { p -> p[KEY_HOME_POEM_ENABLED] = v }
+
+    /** 切换座右铭来源；不覆盖已保存的自定义座右铭。 */
+    suspend fun setHomeMottoMode(v: HomeMottoMode) =
+        store.edit { p -> p[KEY_HOME_MOTTO_MODE] = v.name }
+
+    /** 保存自定义座右铭；为空时移除键。 */
+    suspend fun setHomeCustomMotto(v: String) = store.edit { p ->
+        val normalized = normalizeHomeCustomMotto(v)
+        if (normalized.isEmpty()) {
+            p.remove(KEY_HOME_CUSTOM_MOTTO)
+        } else {
+            p[KEY_HOME_CUSTOM_MOTTO] = normalized
+        }
     }
 
     /**
@@ -288,9 +384,14 @@ class UiPrefsStore internal constructor(
     }
 
     private companion object {
+        val KEY_CURRICULUM_COHORT = stringPreferencesKey("curriculum_target_cohort")
+        val KEY_CURRICULUM_COLLEGE = stringPreferencesKey("curriculum_target_college")
+        val KEY_CURRICULUM_MAJOR = stringPreferencesKey("curriculum_target_major")
+        val KEY_CURRICULUM_DIRECTION = stringPreferencesKey("curriculum_target_direction")
         val KEY_THEME_PRESET = stringPreferencesKey("theme_preset")
         val KEY_CUSTOM_THEME_SEED = intPreferencesKey("custom_theme_seed_argb")
         val KEY_CUSTOM_BACKGROUND_OPACITY = floatPreferencesKey("custom_background_opacity")
+        val KEY_CUSTOM_CARD_BACKGROUND_OPACITY = floatPreferencesKey("custom_card_background_opacity")
         val KEY_DARK_MODE = stringPreferencesKey("dark_mode")
         val KEY_WIDGET_APPEARANCE = stringPreferencesKey("widget_appearance")
         /**
@@ -323,6 +424,24 @@ class UiPrefsStore internal constructor(
 
         /** 首页模块排序（逗号分隔枚举名）；缺键回退默认顺序。 */
         val KEY_HOME_MODULE_ORDER = stringPreferencesKey("home_module_order")
+
+        /** 首页隐藏模块集合（稳定 HomeModuleId 枚举名）。 */
+        val KEY_HOME_HIDDEN_MODULES = stringSetPreferencesKey("home_hidden_modules")
+
+        /** 首页校园账户数值防窥；仅为本机展示偏好。 */
+        val KEY_HOME_OVERVIEW_MASKED = booleanPreferencesKey("home_overview_masked")
+
+        /** 首页时段头图显示开关；仅为本机展示偏好。 */
+        val KEY_HOME_HERO_BANNER_ENABLED = booleanPreferencesKey("home_hero_banner_enabled")
+
+        /** 首页座右铭显示开关（沿用既有键名以兼容旧安装）；仅为本机展示偏好。 */
+        val KEY_HOME_POEM_ENABLED = booleanPreferencesKey("home_poem_enabled")
+
+        /** 首页座右铭模式（随机诗句/自定义）；缺键回退随机诗句。 */
+        val KEY_HOME_MOTTO_MODE = stringPreferencesKey("home_motto_mode")
+
+        /** 首页自定义座右铭文本；仅为本机展示偏好。 */
+        val KEY_HOME_CUSTOM_MOTTO = stringPreferencesKey("home_custom_motto")
 
         /** 课表页模块排序（逗号分隔枚举名）；缺键回退默认顺序。 */
         val KEY_TIMETABLE_MODULE_ORDER = stringPreferencesKey("timetable_module_order")

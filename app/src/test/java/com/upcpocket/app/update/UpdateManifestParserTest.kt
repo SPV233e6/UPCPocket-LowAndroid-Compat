@@ -9,13 +9,18 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], application = android.app.Application::class)
 class UpdateManifestParserTest {
 
     @Test
-    fun newIdentityRejectsOldAppManifest() {
-        assertEquals("com.upcpocket.next", BuildConfig.APPLICATION_ID)
-        assertEquals(BuildConfig.APPLICATION_ID, UpdateManifestParser.PACKAGE_NAME)
+    fun compatIdentityStaysSeparateFromUpstreamManifest() {
+        assertEquals("com.upcpocket.next.api29", BuildConfig.APPLICATION_ID)
+        // 上游清单解析器保留原协议；兼容版由 Factory 隔离其生产更新源。
+        assertEquals("com.upcpocket.next", UpdateManifestParser.PACKAGE_NAME)
+        assertEquals(
+            ManifestParseResult.Invalid(ManifestError.PACKAGE_NAME),
+            UpdateManifestParser.parse(UpdateTestFixtures.manifest(packageName = BuildConfig.APPLICATION_ID)),
+        )
         assertEquals(
             ManifestParseResult.Invalid(ManifestError.PACKAGE_NAME),
             UpdateManifestParser.parse(UpdateTestFixtures.manifest(packageName = "com.upcpocket.app")),

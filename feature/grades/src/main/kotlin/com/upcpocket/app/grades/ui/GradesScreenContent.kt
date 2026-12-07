@@ -1,5 +1,8 @@
 package com.upcpocket.app.grades.ui
 
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Box
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,6 +33,10 @@ import androidx.compose.ui.unit.dp
 import com.upcpocket.app.ui.components.CampusFilterChip
 import com.upcpocket.app.ui.components.CampusIconButton
 import com.upcpocket.app.ui.components.CampusSegmentedTabs
+import com.upcpocket.app.ui.components.rememberCampusTabInput
+import com.upcpocket.app.ui.components.rememberCampusTabPaneMotion
+import com.upcpocket.app.ui.components.campusTabPane
+import com.upcpocket.app.ui.components.campusTabViewport
 import com.upcpocket.app.ui.components.CampusTextButton
 import com.upcpocket.app.ui.components.CampusTopAppBar
 import com.upcpocket.app.ui.components.EmptyStateCard
@@ -70,12 +76,15 @@ fun GradesScreenContent(
     onSync: () -> Unit,
     onOpenAccount: () -> Unit = {},
     onOpenOfficialPage: () -> Unit = {},
+    creditProgress: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var selectedTermId by rememberSaveable { mutableStateOf(NO_FILTER) }
     var selectedNature by rememberSaveable { mutableStateOf(NO_FILTER) }
     var selectedBandName by rememberSaveable { mutableStateOf(NO_FILTER) }
     var showDetails by rememberSaveable { mutableStateOf(false) }
+    val viewTabInput = rememberCampusTabInput()
+    val viewMotion = rememberCampusTabPaneMotion(if (showDetails) 1 else 0, viewTabInput)
     var includedOnly by rememberSaveable { mutableStateOf(false) }
     var showTermsWithoutRecords by rememberSaveable { mutableStateOf(false) }
 
@@ -245,6 +254,7 @@ fun GradesScreenContent(
             }
             if (hasData) {
                 CampusSegmentedTabs(
+                    input = viewTabInput,
                     tabs = listOf("成绩总览", "课程明细"),
                     selectedIndex = if (showDetails) 1 else 0,
                     onSelect = { index -> showDetails = index == 1 },
@@ -252,37 +262,44 @@ fun GradesScreenContent(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 8.dp),
                 )
-                if (showDetails) {
-                    GradesCourseDetail(
-                        courses = detailCourses,
-                        allCourses = state.courses,
-                        terms = state.terms,
-                        selectedTerm = selectedTerm,
-                        selectedNature = natureFilter,
-                        selectedBand = bandFilter,
-                        includedOnly = includedOnly,
-                        pendingCount = pendingCount,
-                        onClearFilters = clearFilters,
-                        onShowAllRecords = { includedOnly = false },
-                        onShowAllTerms = { selectTerm(null) },
-                        onSync = onSync,
-                        modifier = Modifier.weight(1f),
-                    )
-                } else {
-                    GradesOverview(
-                        allCourses = state.courses,
-                        courses = overviewCourses,
-                        terms = visibleTerms,
-                        selectedTermId = effectiveTermId,
-                        selectedTerm = selectedTerm,
-                        stats = stats,
-                        onTermClick = openTerm,
-                        onNatureClick = openNature,
-                        onBandClick = openBand,
-                        onShowAllTerms = { selectTerm(null) },
-                        onSync = onSync,
-                        modifier = Modifier.weight(1f),
-                    )
+                Box(
+                    Modifier.weight(1f).fillMaxWidth()
+                        .campusTabViewport(viewMotion, retentionKey = state.account.takeIf { it == GradesAccountState.READY })
+                        .campusTabPane(viewMotion),
+                ) {
+                    if (showDetails) {
+                        GradesCourseDetail(
+                            courses = detailCourses,
+                            allCourses = state.courses,
+                            terms = state.terms,
+                            selectedTerm = selectedTerm,
+                            selectedNature = natureFilter,
+                            selectedBand = bandFilter,
+                            includedOnly = includedOnly,
+                            pendingCount = pendingCount,
+                            onClearFilters = clearFilters,
+                            onShowAllRecords = { includedOnly = false },
+                            onShowAllTerms = { selectTerm(null) },
+                            onSync = onSync,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        GradesOverview(
+                            allCourses = state.courses,
+                            courses = overviewCourses,
+                            terms = visibleTerms,
+                            selectedTermId = effectiveTermId,
+                            selectedTerm = selectedTerm,
+                            stats = stats,
+                            onTermClick = openTerm,
+                            onNatureClick = openNature,
+                            onBandClick = openBand,
+                            onShowAllTerms = { selectTerm(null) },
+                            onSync = onSync,
+                            creditProgress = creditProgress,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             } else {
                 GradesSyncEmptyState(
@@ -293,6 +310,7 @@ fun GradesScreenContent(
                     onOpenOfficialPage = onOpenOfficialPage,
                     showTermsWithoutRecords = showTermsWithoutRecords,
                     onToggleTermsWithoutRecords = toggleTermsWithoutRecords,
+                    creditProgress = creditProgress,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -520,6 +538,7 @@ private fun GradesSyncEmptyState(
     onOpenOfficialPage: () -> Unit,
     showTermsWithoutRecords: Boolean,
     onToggleTermsWithoutRecords: () -> Unit,
+    creditProgress: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val spec = emptySpec(
@@ -530,49 +549,52 @@ private fun GradesSyncEmptyState(
         termVisibility = termVisibility,
     )
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
     ) {
-        EmptyStateCard(
-            title = spec.title,
-            subtitle = spec.subtitle,
-            actionLabel = spec.actionLabel,
-            onAction = spec.action,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("grades_empty_state"),
-        )
-        if (state.account == GradesAccountState.READY &&
-            state.terms.isNotEmpty() &&
-            (state.sync is GradesSyncState.Ready || state.sync is GradesSyncState.Failed) &&
-            termVisibility.withoutRecordsCount > 0
-        ) {
-            CampusTextButton(
-                onClick = onToggleTermsWithoutRecords,
-                modifier = Modifier.testTag("grades_toggle_empty_terms"),
-            ) {
-                Text(
-                    if (showTermsWithoutRecords) {
-                        "隐藏无记录学期"
-                    } else {
-                        "显示无记录学期（${termVisibility.withoutRecordsCount}）"
-                    },
-                    maxLines = 1,
-                )
-            }
-            if (showTermsWithoutRecords) {
-                Column(
+        if (creditProgress != null) item(key = "credit_progress") { creditProgress() }
+        item {
+            Column {
+                EmptyStateCard(
+                    title = spec.title,
+                    subtitle = spec.subtitle,
+                    actionLabel = spec.actionLabel,
+                    onAction = spec.action,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp)
-                        .testTag("grades_empty_term_list"),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                        .testTag("grades_empty_state"),
+                )
+                if (state.account == GradesAccountState.READY &&
+                    state.terms.isNotEmpty() &&
+                    (state.sync is GradesSyncState.Ready || state.sync is GradesSyncState.Failed) &&
+                    termVisibility.withoutRecordsCount > 0
                 ) {
-                    state.terms.forEach { term ->
-                        EmptyTermStatusRow(term)
+                    CampusTextButton(
+                        onClick = onToggleTermsWithoutRecords,
+                        modifier = Modifier.testTag("grades_toggle_empty_terms"),
+                    ) {
+                        Text(
+                            if (showTermsWithoutRecords) {
+                                "隐藏无记录学期"
+                            } else {
+                                "显示无记录学期（${termVisibility.withoutRecordsCount}）"
+                            },
+                            maxLines = 1,
+                        )
+                    }
+                    if (showTermsWithoutRecords) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
+                                .testTag("grades_empty_term_list"),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            state.terms.forEach { term ->
+                                EmptyTermStatusRow(term)
+                            }
+                        }
                     }
                 }
             }

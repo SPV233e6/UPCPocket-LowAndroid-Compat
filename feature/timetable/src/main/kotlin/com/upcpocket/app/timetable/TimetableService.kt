@@ -41,6 +41,23 @@ import kotlinx.coroutines.flow.first
 
 private const val ACCOUNT_RESTORE_BUDGET_MS = 3_000L
 
+/** 宿主应用、账号协同和桌面组件消费的课表窄接口；不暴露学期选周、强制同步或交互认证动作。 */
+interface TimetableHostAccess {
+    val state: StateFlow<TimetableUiState>
+    suspend fun open()
+    suspend fun refreshToday()
+    fun readWidgetSnapshot(): TimetableWidgetSnapshot
+    fun weekWidgetPlaceholderNow(): TimetableWeekWidgetSnapshot
+    fun todayTomorrowWidgetPlaceholderNow(): TimetableTodayTomorrowWidgetSnapshot
+    suspend fun readCalendarWidgetSnapshots(
+        includeWeek: Boolean,
+        includeTodayTomorrow: Boolean,
+    ): TimetableCalendarWidgetSnapshots
+    fun isWeekWidgetSnapshotCurrent(snapshot: TimetableWeekWidgetSnapshot): Boolean
+    fun isTodayTomorrowWidgetSnapshotCurrent(snapshot: TimetableTodayTomorrowWidgetSnapshot): Boolean
+    suspend fun invalidateForAccount(scope: AccountDataScope): Boolean
+}
+
 /**
  * 课表只读业务服务。
  *
@@ -62,11 +79,15 @@ class TimetableService(
     private val commitBarrier: suspend (String) -> Unit = {},
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val colorStore: TimetableColorStore = TimetableColorStore.inMemory(),
-) {
+) : TimetableHostAccess {
     private val _state = MutableStateFlow(TimetableUiState())
-    val state: StateFlow<TimetableUiState> = _state.asStateFlow()
+    override val state: StateFlow<TimetableUiState> = _state.asStateFlow()
     private val _todayState = MutableStateFlow(TimetableTodayUiState())
     val todayState: StateFlow<TimetableTodayUiState> = _todayState.asStateFlow()
+    private val _homeWeekCacheRevision = MutableStateFlow(0L)
+    internal val homeWeekCacheRevision: StateFlow<Long> = _homeWeekCacheRevision.asStateFlow()
+    private val _homeWeekSnapshot = MutableStateFlow<TimetableHomeWeekSnapshot?>(null)
+    internal val homeWeekSnapshot: StateFlow<TimetableHomeWeekSnapshot?> = _homeWeekSnapshot.asStateFlow()
 
     private val operationMutex = Mutex()
     private val authMutex = Mutex()
@@ -75,6 +96,7 @@ class TimetableService(
     private val businessEpoch = AtomicLong(0)
     private val selectionEpoch = AtomicLong(0)
     private val todayReadGeneration = AtomicLong(0)
+    private val homeWeekReadGeneration = AtomicLong(0)
     private val weekReadGeneration = AtomicLong(0)
     private val todayTomorrowReadGeneration = AtomicLong(0)
     private val weekSnapshotRevision = AtomicLong(0)
@@ -82,6 +104,8 @@ class TimetableService(
 
     /** 每次成功写入本地课表缓存后递增；读取期间发生写入时旧快照不得再发布。 */
     private val widgetCacheEpoch = AtomicLong(0)
+    @Volatile
+    private var latestHomeWeekVersion: HomeWeekReadVersion? = null
     @Volatile
     private var latestWeekWidgetVersion: WeekWidgetVersion? = null
     @Volatile
@@ -129,6 +153,15 @@ class TimetableService(
         val date: LocalDate,
     )
 
+    private data class HomeWeekReadVersion(
+        val binding: SchoolAccountReference,
+        val businessEpoch: Long,
+        val accountEpoch: Long,
+        val generation: Long,
+        val anchorDate: LocalDate,
+        val cacheEpoch: Long,
+    )
+
     private data class WeekWidgetVersion(
         val binding: SchoolAccountReference,
         val businessEpoch: Long,
@@ -172,14 +205,11 @@ class TimetableService(
     // ── public operations ─────────────────────────────────────────────────
 
     /**
-     * 页面首次打开：先用缓存呈现已成功查询范围，再在线刷新索引确定学校当前学期/周。
-     *
-     * 旧缓存里的 currentWeek/currentTerm 只用于离线呈现，不能当作学校现状；
-     * 在线 index 失败时保留缓存并明确标为历史。
+     * 页面首次打开：仅读取当前受控账号的本机缓存，不自动联网、不触发 CAS 登录；
+     * 有缓存时优先定位覆盖「今天（上海日期）」的已缓存教学周，无缓存时引导用户手动点右上角刷新同步。
      */
-    suspend fun open() {
+    override suspend fun open() {
         val binding = bindingOrNull() ?: return publishAccountState()
-        val diagnosticOperation = Diagnostics.beginOperation()
         operationMutex.withLock {
             val business = businessEpoch.get()
             if (!isBindingCurrent(binding)) {
@@ -188,17 +218,13 @@ class TimetableService(
             }
             val cached = loadCache(binding.accountId.value)
             commitBarrier("open-cache")
-            val applied = commitMutex.withLock {
+            commitMutex.withLock {
                 if (!isBindingCurrent(binding) || businessEpoch.get() != business) {
-                    return@withLock false
+                    return@withLock
                 }
                 lastIndex = cached.index
                 explicitSelection = false
-                applySelectionLocked(cached)
-                true
-            }
-            if (applied) {
-                loadIndexLocked(binding, selectionEpoch.get(), diagnosticOperation)
+                applyCacheOnlySelectionLocked(cached)
             }
         }
     }
@@ -216,11 +242,35 @@ class TimetableService(
         }
     }
 
+    /** 按需联网拉取当前选中的未缓存教学周（仅由用户显式操作触发）。 */
+    suspend fun fetchSelectedWeek() {
+        val binding = bindingOrNull() ?: return publishAccountState()
+        val term = selectedTermLocked() ?: return refresh()
+        val week = _state.value.selectedWeek?.takeIf { it in 1..term.totalWeeks } ?: return refresh()
+        val diagnosticOperation = Diagnostics.beginOperation()
+        val token = selectionEpoch.incrementAndGet()
+        operationMutex.withLock {
+            if (!isBindingCurrent(binding)) {
+                publishAccountState()
+                return
+            }
+            loadWeekLocked(
+                binding = binding,
+                term = term,
+                week = week,
+                token = token,
+                business = businessEpoch.get(),
+                operationId = diagnosticOperation.id,
+                diagnosticOperation = diagnosticOperation,
+            )
+        }
+    }
+
     /**
      * 按上海实际日期从本机缓存恢复今日课程，不调用 open()、不查询学校接口，也不改变
      * 正在查看的学期/周。账号启动恢复有界等待；缓存磁盘读取在 IO dispatcher 完成。
      */
-    suspend fun refreshToday() = restoreTodayFromCache()
+    override suspend fun refreshToday() = restoreTodayFromCache()
 
     suspend fun restoreTodayFromCache() {
         if (account.state.value.status == SchoolAccountStatus.LOADING) {
@@ -313,10 +363,197 @@ class TimetableService(
     }
 
     /**
+     * 纯本机读取首页所在的上海周一至周日缓存窗口。逐日解析真实覆盖该日期的完整教学周，
+     * 允许跨周拼接；不调用 open()/CAS、不读写课表页选中周，也不写缓存或颜色注册表。
+     * 账号、凭据、业务、缓存、并发读取或上海日期变化时，旧结果一律撤下。
+     */
+    suspend fun readHomeWeekCache(anchorDate: LocalDate): TimetableHomeWeekSnapshot {
+        if (account.state.value.status == SchoolAccountStatus.LOADING) {
+            withTimeoutOrNull(ACCOUNT_RESTORE_BUDGET_MS) {
+                account.state.first { it.status != SchoolAccountStatus.LOADING }
+            }
+        }
+
+        val dates = timetableHomeWeekDates(anchorDate)
+        val binding = bindingOrNull()
+        if (binding == null) {
+            _homeWeekSnapshot.value = null
+            return homeWeekUnavailable(anchorDate, homeAccountUnavailableStatus())
+        }
+        val version = commitMutex.withLock {
+            if (!isBindingCurrent(binding)) return@withLock null
+            HomeWeekReadVersion(
+                binding = binding,
+                businessEpoch = businessEpoch.get(),
+                accountEpoch = accountEpochValue,
+                generation = homeWeekReadGeneration.incrementAndGet(),
+                anchorDate = anchorDate,
+                cacheEpoch = widgetCacheEpoch.get(),
+            )
+        } ?: run {
+            _homeWeekSnapshot.value = null
+            return homeWeekUnavailable(anchorDate, homeAccountUnavailableStatus())
+        }
+
+        val dayStates = withContext(ioDispatcher) {
+            val result = cacheStore.loadResult(version.binding.accountId.value)
+            buildHomeWeekDays(result, dates, version.binding.accountId.value)
+        }
+        commitBarrier("home-week-cache")
+        return commitMutex.withLock {
+            val current = isBindingCurrent(version.binding) &&
+                businessEpoch.get() == version.businessEpoch &&
+                accountEpochValue == version.accountEpoch &&
+                homeWeekReadGeneration.get() == version.generation &&
+                widgetCacheEpoch.get() == version.cacheEpoch &&
+                todayProvider() == version.anchorDate
+            if (current) {
+                latestHomeWeekVersion = version
+                TimetableHomeWeekSnapshot(
+                    anchorDate = version.anchorDate,
+                    accountEpoch = version.accountEpoch,
+                    days = dayStates,
+                    cacheReadGeneration = version.generation,
+                    cacheRevision = version.cacheEpoch,
+                ).also { snapshot ->
+                    _homeWeekSnapshot.value = snapshot
+                }
+            } else {
+                if (!isBindingCurrent(version.binding) ||
+                    businessEpoch.get() != version.businessEpoch ||
+                    accountEpochValue != version.accountEpoch ||
+                    todayProvider() != version.anchorDate
+                ) {
+                    _homeWeekSnapshot.value = null
+                }
+                homeWeekUnavailable(
+                    anchorDate = todayProvider(),
+                    status = TimetableHomeDayStatus.ACCOUNT_RESTORING,
+                )
+            }
+        }
+    }
+
+    /** 已发布的首页缓存快照在账号、业务、缓存或上海日期变化后立即失效。 */
+    fun isHomeWeekSnapshotCurrent(snapshot: TimetableHomeWeekSnapshot): Boolean {
+        val snapshotGeneration = snapshot.cacheReadGeneration ?: return false
+        val snapshotCacheRevision = snapshot.cacheRevision ?: return false
+        val latest = latestHomeWeekVersion ?: return false
+        return latest.anchorDate == snapshot.anchorDate &&
+            latest.accountEpoch == snapshot.accountEpoch &&
+            latest.generation == snapshotGeneration &&
+            latest.cacheEpoch == snapshotCacheRevision &&
+            latest.generation == homeWeekReadGeneration.get() &&
+            latest.businessEpoch == businessEpoch.get() &&
+            latest.cacheEpoch == widgetCacheEpoch.get() &&
+            todayProvider() == snapshot.anchorDate &&
+            isBindingCurrent(latest.binding)
+    }
+
+    private fun homeAccountUnavailableStatus(): TimetableHomeDayStatus {
+        val state = account.state.value
+        return when {
+            state.status == SchoolAccountStatus.LOADING ->
+                TimetableHomeDayStatus.ACCOUNT_RESTORING
+            state.blocksPersonalSessions -> TimetableHomeDayStatus.ACCOUNT_BLOCKED
+            !state.isCredentialSaved -> TimetableHomeDayStatus.ACCOUNT_REQUIRED
+            else -> TimetableHomeDayStatus.ACCOUNT_RESTORING
+        }
+    }
+
+    private fun homeWeekUnavailable(
+        anchorDate: LocalDate,
+        status: TimetableHomeDayStatus,
+    ): TimetableHomeWeekSnapshot {
+        val dates = timetableHomeWeekDates(anchorDate)
+        return TimetableHomeWeekSnapshot(
+            anchorDate = anchorDate,
+            accountEpoch = _todayState.value.accountEpoch,
+            days = dates.map { date -> TimetableHomeDayState(date = date, status = status) },
+        )
+    }
+
+    private fun buildHomeWeekDays(
+        result: TimetableCacheReadResult,
+        dates: List<LocalDate>,
+        accountId: String,
+    ): List<TimetableHomeDayState> = when (result) {
+        TimetableCacheReadResult.Missing -> dates.map { date ->
+            TimetableHomeDayState(date, TimetableHomeDayStatus.NOT_SYNCED)
+        }
+
+        TimetableCacheReadResult.Corrupted,
+        TimetableCacheReadResult.Unreadable,
+        TimetableCacheReadResult.WrongAccount,
+        -> dates.map { date -> TimetableHomeDayState(date, TimetableHomeDayStatus.READ_ERROR) }
+
+        is TimetableCacheReadResult.Available -> {
+            val cache = result.cache
+            val coverageByDate = dates.associateWith { date ->
+                findCachedWeekCoveringDate(cache, date)
+            }
+            val colorSlotsByTerm = coverageByDate.values
+                .filterIsInstance<CachedWeekCoverage.Found>()
+                .map { it.week }
+                .distinctBy { it.term.year to it.term.term to it.week }
+                .groupBy { it.term.year to it.term.term }
+                .mapValues { (termKey, weeks) ->
+                    runCatching {
+                        colorStore.lookup(
+                            accountId = accountId,
+                            termKey = "${termKey.first}|${termKey.second}",
+                            identities = weeks.flatMap { week ->
+                                week.meetings.map(::courseColorKey)
+                            }.distinct(),
+                        )
+                    }.getOrDefault(emptyMap())
+                }
+            dates.map { date ->
+                when (val coverage = coverageByDate.getValue(date)) {
+                    is CachedWeekCoverage.Found -> {
+                        val week = coverage.week
+                        val meetings = week.meetings
+                            .filter { it.date == date }
+                            .sortedWith(meetingComparator())
+                        TimetableHomeDayState(
+                            date = date,
+                            status = if (meetings.isEmpty()) {
+                                TimetableHomeDayStatus.EMPTY
+                            } else {
+                                TimetableHomeDayStatus.READY
+                            },
+                            meetings = meetings,
+                            fetchedAtEpochMillis = week.fetchedAtEpochMillis,
+                            courseColorSlots = colorSlotsByTerm[
+                                week.term.year to week.term.term
+                            ].orEmpty(),
+                        )
+                    }
+
+                    CachedWeekCoverage.Conflict ->
+                        TimetableHomeDayState(date, TimetableHomeDayStatus.READ_ERROR)
+
+                    CachedWeekCoverage.Missing -> {
+                        val inTerm = cache.index?.terms.orEmpty().any { it.contains(date) }
+                        TimetableHomeDayState(
+                            date = date,
+                            status = if (inTerm || cache.index == null) {
+                                TimetableHomeDayStatus.NOT_SYNCED
+                            } else {
+                                TimetableHomeDayStatus.OUTSIDE_TERM
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * 供桌面组件冷启动读取：只读账号归属的本地缓存，不登录、不发网络、不依赖 Activity。
      * 账号切换/清理中、未绑定、当前周未缓存都必须返回真实状态，不能伪装成“今天无课”。
      */
-    fun readWidgetSnapshot(): TimetableWidgetSnapshot {
+    override fun readWidgetSnapshot(): TimetableWidgetSnapshot {
         val accountState = account.state.value
         if (accountState.blocksPersonalSessions) {
             return TimetableWidgetSnapshot(TimetableWidgetStatus.CLEANUP, null)
@@ -388,7 +625,7 @@ class TimetableService(
      * Receiver 线程调用；账号仍可用时返回 [TimetableWeekWidgetStatus.READING]，
      * 由异步读取替换，而不是继续展示旧账号或旧日期的课程。
      */
-    fun weekWidgetPlaceholderNow(): TimetableWeekWidgetSnapshot {
+    override fun weekWidgetPlaceholderNow(): TimetableWeekWidgetSnapshot {
         val accountState = account.state.value
         val today = todayProvider()
         val weekStart = TimetableWeekWidgetSnapshot.weekStartOf(today)
@@ -407,7 +644,7 @@ class TimetableService(
      * 「今明课表」的立即占位：与周版共用账号/清理/恢复判断，但携带今天与次日，
      * 让 Receiver 在后台读取前就能撤下旧课程而不虚构无课。
      */
-    fun todayTomorrowWidgetPlaceholderNow(): TimetableTodayTomorrowWidgetSnapshot {
+    override fun todayTomorrowWidgetPlaceholderNow(): TimetableTodayTomorrowWidgetSnapshot {
         val accountState = account.state.value
         val today = todayProvider()
         val status = when {
@@ -447,7 +684,7 @@ class TimetableService(
      * 提交锁内分别复核绑定、业务代次、读取代次、实际日期和缓存写入代次；未通过
      * 的一组退回占位，另一组不影响。
      */
-    suspend fun readCalendarWidgetSnapshots(
+    override suspend fun readCalendarWidgetSnapshots(
         includeWeek: Boolean,
         includeTodayTomorrow: Boolean,
     ): TimetableCalendarWidgetSnapshots {
@@ -550,7 +787,7 @@ class TimetableService(
     }
 
     /** 发布前复核：只接受仍属于当前绑定、业务代次、今天与周起点的最后一次读取。 */
-    fun isWeekWidgetSnapshotCurrent(snapshot: TimetableWeekWidgetSnapshot): Boolean {
+    override fun isWeekWidgetSnapshotCurrent(snapshot: TimetableWeekWidgetSnapshot): Boolean {
         if (!snapshot.isReadResult) return false
         val latest = latestWeekWidgetVersion ?: return false
         if (latest.revision != snapshot.revision) return false
@@ -568,7 +805,7 @@ class TimetableService(
      * 发布前复核今明版：读取后被成功写缓存、账号/代次变化或上海日期跨日，
      * 都拒绝旧快照。日期比较同时保证周六 → 周日只显示读取当时的两天。
      */
-    fun isTodayTomorrowWidgetSnapshotCurrent(
+    override fun isTodayTomorrowWidgetSnapshotCurrent(
         snapshot: TimetableTodayTomorrowWidgetSnapshot,
     ): Boolean {
         if (!snapshot.isReadResult) return false
@@ -890,7 +1127,6 @@ class TimetableService(
 
     suspend fun selectTerm(term: TimetableTerm) {
         val binding = bindingOrNull() ?: return publishAccountState()
-        val diagnosticOperation = Diagnostics.beginOperation()
         selectionEpoch.incrementAndGet()
         operationMutex.withLock {
             if (!isBindingCurrent(binding)) {
@@ -900,14 +1136,13 @@ class TimetableService(
             val week = defaultWeekLocked(term)
             val cached = loadCache(binding.accountId.value)
             val token = selectionEpoch.get()
-            var committed = false
             commitMutex.withLock {
                 if (!isBindingCurrent(binding) || selectionEpoch.get() != token) {
                     return@withLock
                 }
-                committed = true
                 explicitSelection = true
                 lastIndex = cached.index ?: lastIndex
+                val cachedWeek = cached.week(term, week)
                 _state.update {
                     it.copy(
                         selectedYear = term.year,
@@ -917,24 +1152,19 @@ class TimetableService(
                         meetings = emptyList(),
                         weekState = TimetableWeekState.NOT_QUERIED,
                         weekFetchedAtEpochMillis = null,
+                        connection = when {
+                            cachedWeek != null -> TimetableConnection.DEGRADED_CACHE
+                            it.connection == TimetableConnection.LOADING -> TimetableConnection.IDLE
+                            else -> it.connection
+                        },
                         message = null,
+                        isBusy = false,
+                        canRetry = true,
                     )
                 }
-                val cachedWeek = cached.week(term, week)
                 if (cachedWeek != null) {
                     publishCachedWeekLocked(cachedWeek)
                 }
-            }
-            if (committed && cached.week(term, week) == null) {
-                loadWeekLocked(
-                    binding = binding,
-                    term = term,
-                    week = week,
-                    token = token,
-                    business = businessEpoch.get(),
-                    operationId = diagnosticOperation.id,
-                    diagnosticOperation = diagnosticOperation,
-                )
             }
         }
     }
@@ -943,7 +1173,6 @@ class TimetableService(
         val binding = bindingOrNull() ?: return publishAccountState()
         val term = selectedTermLocked() ?: return
         if (week !in 1..term.totalWeeks) return
-        val diagnosticOperation = Diagnostics.beginOperation()
         selectionEpoch.incrementAndGet()
         operationMutex.withLock {
             if (!isBindingCurrent(binding)) {
@@ -952,12 +1181,10 @@ class TimetableService(
             }
             val cachedWeek = loadCache(binding.accountId.value).week(term, week)
             val token = selectionEpoch.get()
-            var committed = false
             commitMutex.withLock {
                 if (!isBindingCurrent(binding) || selectionEpoch.get() != token) {
                     return@withLock
                 }
-                committed = true
                 explicitSelection = true
                 _state.update {
                     it.copy(
@@ -966,23 +1193,19 @@ class TimetableService(
                         meetings = emptyList(),
                         weekState = TimetableWeekState.NOT_QUERIED,
                         weekFetchedAtEpochMillis = null,
+                        connection = when {
+                            cachedWeek != null -> TimetableConnection.DEGRADED_CACHE
+                            it.connection == TimetableConnection.LOADING -> TimetableConnection.IDLE
+                            else -> it.connection
+                        },
                         message = null,
+                        isBusy = false,
+                        canRetry = true,
                     )
                 }
                 if (cachedWeek != null) {
                     publishCachedWeekLocked(cachedWeek)
                 }
-            }
-            if (committed && cachedWeek == null) {
-                loadWeekLocked(
-                    binding = binding,
-                    term = term,
-                    week = week,
-                    token = token,
-                    business = businessEpoch.get(),
-                    operationId = diagnosticOperation.id,
-                    diagnosticOperation = diagnosticOperation,
-                )
             }
         }
     }
@@ -1185,7 +1408,7 @@ class TimetableService(
                         )
                     }
                     if (cached) {
-                        widgetCacheEpoch.incrementAndGet()
+                        markTimetableCacheChanged()
                         recordQueryComplete(
                             phase = DiagnosticPhase.CACHE,
                             detail = DiagnosticDetail.CACHE_SAVED,
@@ -1253,7 +1476,7 @@ class TimetableService(
      *
      * SESSIONS_ONLY 保留同账号历史周；PERSONAL_DATA 连课表缓存一起删除。
      */
-    suspend fun invalidateForAccount(scope: AccountDataScope): Boolean =
+    override suspend fun invalidateForAccount(scope: AccountDataScope): Boolean =
         commitMutex.withLock {
             businessEpoch.incrementAndGet()
             selectionEpoch.incrementAndGet()
@@ -1384,7 +1607,7 @@ class TimetableService(
                     cacheStore.save(binding.accountId.value, index, null, clock())
                 }
                 if (cached) {
-                    widgetCacheEpoch.incrementAndGet()
+                    markTimetableCacheChanged()
                     recordQueryComplete(
                         phase = DiagnosticPhase.CACHE,
                         detail = DiagnosticDetail.CACHE_SAVED,
@@ -1532,7 +1755,7 @@ class TimetableService(
                     cacheStore.save(binding.accountId.value, lastIndex, stamped, clock())
                 }
                 if (cached) {
-                    widgetCacheEpoch.incrementAndGet()
+                    markTimetableCacheChanged()
                     recordQueryComplete(
                         phase = DiagnosticPhase.CACHE,
                         detail = DiagnosticDetail.CACHE_SAVED,
@@ -2304,31 +2527,98 @@ class TimetableService(
         }
     }
 
-    private fun applySelectionLocked(cached: TimetableCache) {
-        val terms = termsOf(cached.index)
-        val current = cached.index?.current()
-        val term = current ?: terms.firstOrNull() ?: cached.weeks.firstOrNull()?.term
-        if (term == null) {
+    private fun applyCacheOnlySelectionLocked(cached: TimetableCache) {
+        val today = todayProvider()
+        val todayWeek = when (val coverage = findCachedWeekCoveringDate(cached, today)) {
+            is CachedWeekCoverage.Found -> coverage.week
+            else -> null
+        }
+        if (todayWeek != null) {
+            val terms = termsOf(cached.index).ifEmpty {
+                cached.weeks.map { it.term }.distinctBy { it.year to it.term }
+            }.ifEmpty { listOf(todayWeek.term) }
             _state.update {
                 it.copy(
                     terms = terms,
-                    connection = TimetableConnection.IDLE,
-                    weekState = TimetableWeekState.NOT_QUERIED,
-                    message = null,
+                    selectedYear = todayWeek.term.year,
+                    selectedTerm = todayWeek.term.term,
+                    selectedWeek = todayWeek.week,
+                    connection = TimetableConnection.DEGRADED_CACHE,
+                    isBusy = false,
                 )
             }
+            publishCachedWeekLocked(todayWeek)
             return
         }
-        val week = defaultWeekLocked(term)
+
+        val indexTerms = termsOf(cached.index)
+        if (cached.index != null) {
+            val current = cached.index.current()
+            val term = current ?: indexTerms.firstOrNull()
+                ?: cached.weeks.maxByOrNull { it.fetchedAtEpochMillis }?.term
+            if (term != null) {
+                val week = defaultWeekLocked(term)
+                val cachedWeek = cached.week(term, week)
+                _state.update {
+                    it.copy(
+                        terms = indexTerms.ifEmpty { listOf(term) },
+                        selectedYear = term.year,
+                        selectedTerm = term.term,
+                        selectedWeek = week,
+                        weekDates = emptyList(),
+                        meetings = emptyList(),
+                        weekState = TimetableWeekState.NOT_QUERIED,
+                        weekFetchedAtEpochMillis = null,
+                        connection = if (cached.weeks.isNotEmpty() || cachedWeek != null) {
+                            TimetableConnection.DEGRADED_CACHE
+                        } else {
+                            TimetableConnection.IDLE
+                        },
+                        message = null,
+                        isBusy = false,
+                        canRetry = true,
+                    )
+                }
+                if (cachedWeek != null) {
+                    publishCachedWeekLocked(cachedWeek)
+                }
+                return
+            }
+        }
+
+        val latestCachedWeek = cached.weeks.maxByOrNull { it.fetchedAtEpochMillis }
+        if (latestCachedWeek != null) {
+            val terms = cached.weeks.map { it.term }.distinctBy { it.year to it.term }
+            _state.update {
+                it.copy(
+                    terms = terms,
+                    selectedYear = latestCachedWeek.term.year,
+                    selectedTerm = latestCachedWeek.term.term,
+                    selectedWeek = latestCachedWeek.week,
+                    connection = TimetableConnection.DEGRADED_CACHE,
+                    isBusy = false,
+                )
+            }
+            publishCachedWeekLocked(latestCachedWeek)
+            return
+        }
+
         _state.update {
             it.copy(
-                terms = terms,
-                selectedYear = term.year,
-                selectedTerm = term.term,
-                selectedWeek = week,
+                terms = emptyList(),
+                selectedYear = null,
+                selectedTerm = null,
+                selectedWeek = null,
+                weekDates = emptyList(),
+                meetings = emptyList(),
+                weekState = TimetableWeekState.NOT_QUERIED,
+                weekFetchedAtEpochMillis = null,
+                connection = TimetableConnection.IDLE,
+                message = null,
+                isBusy = false,
+                canRetry = true,
             )
         }
-        cached.week(term, week)?.let(::publishCachedWeekLocked)
     }
 
     private fun defaultWeekLocked(term: TimetableTerm): Int {
@@ -2368,10 +2658,19 @@ class TimetableService(
     }
 
     private fun invalidateCalendarWidgetSnapshotsLocked() {
+        homeWeekReadGeneration.incrementAndGet()
+        latestHomeWeekVersion = null
+        _homeWeekSnapshot.value = null
         weekReadGeneration.incrementAndGet()
         todayTomorrowReadGeneration.incrementAndGet()
         latestWeekWidgetVersion = null
         latestTodayTomorrowWidgetVersion = null
+    }
+
+    /** 缓存写入后让首页立即丢弃旧快照并读取新版本。 */
+    private fun markTimetableCacheChanged() {
+        widgetCacheEpoch.incrementAndGet()
+        _homeWeekCacheRevision.update { it + 1 }
     }
 
     private fun applyAccountStateLocked(state: SchoolAccountState) {

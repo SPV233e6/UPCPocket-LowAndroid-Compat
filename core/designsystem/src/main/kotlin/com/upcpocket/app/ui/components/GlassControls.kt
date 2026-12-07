@@ -3,6 +3,7 @@
 package com.upcpocket.app.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -10,8 +11,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -49,13 +54,19 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabPosition
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
@@ -73,6 +84,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.upcpocket.app.designsystem.UiStyle
 import com.upcpocket.app.ui.theme.LocalUiStyle
+import com.upcpocket.app.ui.theme.UPC_BRAND_BLUE
+import com.upcpocket.app.ui.theme.UPC_DARK_FILLED_BUTTON_BLUE
+import com.upcpocket.app.ui.theme.UPC_DARK_SELECTED_CHIP_BLUE
+import com.upcpocket.app.ui.theme.UPC_DARK_SWITCH_TRACK_BLUE
+import com.upcpocket.app.ui.theme.UPC_LIGHT_SWITCH_UNCHECKED_BORDER
+import com.upcpocket.app.ui.theme.UPC_LIGHT_SWITCH_UNCHECKED_TRACK
+import com.upcpocket.app.ui.theme.isDarkTheme
 
 /**
  * 小控件复用 Material 3 的交互、状态与无障碍语义。
@@ -82,8 +100,18 @@ import com.upcpocket.app.ui.theme.LocalUiStyle
 private fun isGlassControl() = LocalUiStyle.current == UiStyle.LIQUID_GLASS
 
 @Composable
+private fun isUpcControl() = LocalUiStyle.current == UiStyle.UPC
+
+@Composable
+private fun isUpcDarkControl() = isUpcControl() && isDarkTheme()
+
+@Composable
 private fun glassInteractions(source: MutableInteractionSource?): MutableInteractionSource? =
     if (source != null || !isGlassControl()) source else remember { MutableInteractionSource() }
+
+@Composable
+private fun clickableInteractions(source: MutableInteractionSource?): MutableInteractionSource =
+    source ?: remember { MutableInteractionSource() }
 
 @Composable
 private fun glassControlContent(tint: Color, content: Color): Color {
@@ -105,7 +133,7 @@ private fun Modifier.glassControlDecoration(
     outlined: Boolean = false,
 ): Modifier {
     if (!isGlassControl() || !enabled) return this
-    val decorated = glassPressHighlight(shape, interactions, compress = true).glassHighlight(shape)
+    val decorated = glassPressHighlight(shape, interactions).glassHighlight(shape)
     return if (outlined) decorated.border(glassBorder(), shape) else decorated
 }
 
@@ -167,7 +195,10 @@ private fun Modifier.glassTabSelection(selected: Boolean): Modifier {
     val fill = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
     val opacity = animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = tween(
+            durationMillis = CampusMotion.MICRO_MS,
+            easing = CampusMotion.EaseOutStrong,
+        ),
         label = "Glass tab selection",
     )
     return drawWithCache {
@@ -214,15 +245,33 @@ fun GlassButton(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val interactions = glassInteractions(interactionSource)
+    val interactions = clickableInteractions(interactionSource)
+    val defaultColors = ButtonDefaults.buttonColors()
+    val resolvedColors = if (isUpcDarkControl() && colors == defaultColors) {
+        colors.copy(
+            containerColor = UPC_DARK_FILLED_BUTTON_BLUE,
+            contentColor = Color.White,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+        )
+    } else {
+        glassButtonColors(colors)
+    }
+    val resolvedBorder = when {
+        isGlassControl() && enabled -> glassBorder()
+        isUpcDarkControl() && enabled && border == null && colors == defaultColors ->
+            BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f))
+        else -> border
+    }
     Button(
         onClick = onClick,
-        modifier = modifier.glassControlDecoration(shape, interactions, enabled),
+        modifier = modifier.campusPressScale(interactions, pressedScale = 0.96f)
+            .glassControlDecoration(shape, interactions, enabled),
         enabled = enabled,
         shape = shape,
-        colors = glassButtonColors(colors),
+        colors = resolvedColors,
         elevation = if (isGlassControl()) null else elevation,
-        border = if (isGlassControl() && enabled) glassBorder() else border,
+        border = resolvedBorder,
         contentPadding = contentPadding,
         interactionSource = interactions,
         content = content,
@@ -242,10 +291,11 @@ fun GlassOutlinedButton(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val interactions = glassInteractions(interactionSource)
+    val interactions = clickableInteractions(interactionSource)
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.glassControlDecoration(shape, interactions, enabled),
+        modifier = modifier.campusPressScale(interactions, pressedScale = 0.96f)
+            .glassControlDecoration(shape, interactions, enabled),
         enabled = enabled,
         shape = shape,
         colors = glassButtonColors(colors),
@@ -270,10 +320,11 @@ fun GlassTextButton(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val interactions = glassInteractions(interactionSource)
+    val interactions = clickableInteractions(interactionSource)
     TextButton(
         onClick = onClick,
-        modifier = modifier.glassControlDecoration(shape, interactions, enabled),
+        modifier = modifier.campusPressScale(interactions, pressedScale = 0.96f)
+            .glassControlDecoration(shape, interactions, enabled),
         enabled = enabled,
         shape = shape,
         colors = glassButtonColors(colors),
@@ -298,10 +349,11 @@ fun GlassFilledTonalButton(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val interactions = glassInteractions(interactionSource)
+    val interactions = clickableInteractions(interactionSource)
     FilledTonalButton(
         onClick = onClick,
-        modifier = modifier.glassControlDecoration(shape, interactions, enabled),
+        modifier = modifier.campusPressScale(interactions, pressedScale = 0.96f)
+            .glassControlDecoration(shape, interactions, enabled),
         enabled = enabled,
         shape = shape,
         colors = glassButtonColors(colors),
@@ -323,10 +375,11 @@ fun GlassIconButton(
     shape: Shape = IconButtonDefaults.standardShape,
     content: @Composable () -> Unit,
 ) {
-    val interactions = glassInteractions(interactionSource)
+    val interactions = clickableInteractions(interactionSource)
     IconButton(
         onClick = onClick,
-        modifier = modifier.glassControlDecoration(shape, interactions, enabled, outlined = true),
+        modifier = modifier.campusPressScale(interactions, pressedScale = 0.96f)
+            .glassControlDecoration(shape, interactions, enabled, outlined = true),
         enabled = enabled,
         shape = shape,
         colors = glassIconColors(colors),
@@ -345,10 +398,11 @@ fun GlassFilledTonalIconButton(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
-    val interactions = glassInteractions(interactionSource)
+    val interactions = clickableInteractions(interactionSource)
     FilledTonalIconButton(
         onClick = onClick,
-        modifier = modifier.glassControlDecoration(shape, interactions, enabled, outlined = true),
+        modifier = modifier.campusPressScale(interactions, pressedScale = 0.96f)
+            .glassControlDecoration(shape, interactions, enabled, outlined = true),
         enabled = enabled,
         shape = shape,
         colors = glassIconColors(colors),
@@ -368,12 +422,13 @@ fun GlassFloatingActionButton(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
-    val interactions = glassInteractions(interactionSource)
+    val interactions = clickableInteractions(interactionSource)
     val glass = isGlassControl()
     val tint = glassSurfaceColor(containerColor)
     FloatingActionButton(
         onClick = onClick,
-        modifier = modifier.glassControlDecoration(shape, interactions, outlined = true),
+        modifier = modifier.campusPressScale(interactions, pressedScale = 0.96f)
+            .glassControlDecoration(shape, interactions, outlined = true),
         shape = shape,
         containerColor = tint,
         contentColor = if (glass) glassControlContent(tint, contentColor) else contentColor,
@@ -397,27 +452,88 @@ fun GlassFilterChip(
     elevation: SelectableChipElevation? = FilterChipDefaults.filterChipElevation(),
     border: BorderStroke? = FilterChipDefaults.filterChipBorder(enabled, selected),
     interactionSource: MutableInteractionSource? = null,
+    paintSelection: Boolean = true,
 ) {
-    val interactions = glassInteractions(interactionSource)
+    val interactions = clickableInteractions(interactionSource)
+    val glass = isGlassControl()
+    val upc = isUpcControl()
+    val dark = isDarkTheme()
+    val defaultChipColors = FilterChipDefaults.filterChipColors()
+    val defaultChipBorder = FilterChipDefaults.filterChipBorder(enabled, selected)
+    val animatedGlassColor = if (glass && paintSelection) {
+        animateColorAsState(
+            targetValue = if (selected) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+            } else {
+                Color.Transparent
+            },
+            animationSpec = CampusMotion.snappySpring(),
+            label = "Glass filter chip selection",
+        ).value
+    } else {
+        Color.Unspecified
+    }
+    val resolvedColors = when {
+        !paintSelection -> colors.copy(
+            containerColor = Color.Transparent, selectedContainerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent, disabledSelectedContainerColor = Color.Transparent,
+        )
+        glass -> colors.copy(
+            containerColor = animatedGlassColor,
+            selectedContainerColor = animatedGlassColor,
+            disabledContainerColor = Color.Transparent,
+            disabledSelectedContainerColor = Color.Transparent,
+        )
+        upc && dark && colors == defaultChipColors -> colors.copy(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            labelColor = MaterialTheme.colorScheme.onSurface,
+            leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            trailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = UPC_DARK_SELECTED_CHIP_BLUE,
+            selectedLabelColor = Color.White,
+            selectedLeadingIconColor = Color.White,
+            selectedTrailingIconColor = Color.White,
+        )
+        upc && !dark && colors == defaultChipColors -> colors.copy(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            labelColor = MaterialTheme.colorScheme.onSurface,
+            leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            trailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = UPC_BRAND_BLUE,
+            selectedLabelColor = Color.White,
+            selectedLeadingIconColor = Color.White,
+            selectedTrailingIconColor = Color.White,
+        )
+        else -> colors
+    }
+    val resolvedBorder = when {
+        glass && enabled -> glassBorder()
+        upc && dark && enabled && border == defaultChipBorder -> if (selected) {
+            BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+        } else {
+            BorderStroke(0.5.dp, Color.White.copy(alpha = 0.12f))
+        }
+        upc && !dark && enabled && border == defaultChipBorder -> if (selected) {
+            null
+        } else {
+            BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+        }
+        else -> border
+    }
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = label,
-        modifier = if (isGlassControl() && enabled) {
-            modifier.glassPressHighlight(shape, interactions, compress = true)
-        } else modifier,
+        modifier = modifier.campusPressScale(interactions, pressedScale = 0.98f).let {
+            if (glass && enabled) it.glassPressHighlight(shape, interactions) else it
+        },
         enabled = enabled,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
         shape = shape,
-        colors = if (isGlassControl()) colors.copy(
-            containerColor = Color.Transparent,
-            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-            disabledContainerColor = Color.Transparent,
-            disabledSelectedContainerColor = Color.Transparent,
-        ) else colors,
-        elevation = if (isGlassControl()) null else elevation,
-        border = if (isGlassControl() && enabled) glassBorder() else border,
+        colors = resolvedColors,
+        elevation = if (glass) null else elevation,
+        border = resolvedBorder,
         interactionSource = interactions,
     )
 }
@@ -434,6 +550,39 @@ fun GlassSwitch(
 ) {
     val interactions = glassInteractions(interactionSource)
     val checkedTint = glassSurfaceColor(colors.checkedTrackColor)
+    val upc = isUpcControl()
+    val dark = isDarkTheme()
+    val defaultSwitchColors = SwitchDefaults.colors()
+    val resolvedColors = when {
+        isGlassControl() -> colors.copy(
+            checkedTrackColor = checkedTint,
+            checkedThumbColor = glassControlContent(checkedTint, colors.checkedThumbColor),
+            uncheckedTrackColor = Color.Transparent,
+            disabledCheckedTrackColor = glassSurfaceColor(colors.disabledCheckedTrackColor),
+            disabledUncheckedTrackColor = Color.Transparent,
+        )
+        upc && dark && colors == defaultSwitchColors -> colors.copy(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = UPC_DARK_SWITCH_TRACK_BLUE,
+            checkedBorderColor = Color.Transparent,
+            checkedIconColor = UPC_DARK_SWITCH_TRACK_BLUE,
+            uncheckedThumbColor = Color(0xFFADB5C2),
+            uncheckedTrackColor = Color(0xFF262A33),
+            uncheckedBorderColor = Color(0xFF474E5C),
+            uncheckedIconColor = Color(0xFF1B1E24),
+        )
+        upc && !dark && colors == defaultSwitchColors -> colors.copy(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = UPC_BRAND_BLUE,
+            checkedBorderColor = Color.Transparent,
+            checkedIconColor = UPC_BRAND_BLUE,
+            uncheckedThumbColor = Color.White,
+            uncheckedTrackColor = UPC_LIGHT_SWITCH_UNCHECKED_TRACK,
+            uncheckedBorderColor = UPC_LIGHT_SWITCH_UNCHECKED_BORDER,
+            uncheckedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        else -> colors
+    }
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
@@ -441,13 +590,7 @@ fun GlassSwitch(
             .glassSwitchGlint(checked, enabled),
         thumbContent = thumbContent,
         enabled = enabled,
-        colors = if (isGlassControl()) colors.copy(
-            checkedTrackColor = checkedTint,
-            checkedThumbColor = glassControlContent(checkedTint, colors.checkedThumbColor),
-            uncheckedTrackColor = Color.Transparent,
-            disabledCheckedTrackColor = glassSurfaceColor(colors.disabledCheckedTrackColor),
-            disabledUncheckedTrackColor = Color.Transparent,
-        ) else colors,
+        colors = resolvedColors,
         interactionSource = interactions,
     )
 }
@@ -492,6 +635,10 @@ fun GlassRadioButton(
     )
 }
 
+private val LocalSharedTabSelection = staticCompositionLocalOf { false }
+private val TabTrackShape = RoundedCornerShape(24.dp)
+private val TabCapsuleShape = RoundedCornerShape(21.dp)
+
 @Composable
 fun GlassTab(
     selected: Boolean,
@@ -504,11 +651,31 @@ fun GlassTab(
     unselectedContentColor: Color = selectedContentColor,
     interactionSource: MutableInteractionSource? = null,
 ) {
-    val interactions = glassInteractions(interactionSource)
+    val interactions = clickableInteractions(interactionSource)
     val glass = isGlassControl() && enabled
-    val tabModifier = if (glass) {
-        modifier.glassControlDecoration(CircleShape, interactions).glassTabSelection(selected)
-    } else modifier
+    val sharedTrack = LocalSharedTabSelection.current
+    val tabModifier = when {
+        sharedTrack -> modifier
+            .clip(TabCapsuleShape)
+            .campusPressScale(interactions, pressedScale = 0.98f)
+        glass -> modifier
+            .campusPressScale(interactions, pressedScale = 0.98f)
+            .glassControlDecoration(CircleShape, interactions)
+            .glassTabSelection(selected)
+        else -> modifier.campusPressScale(interactions, pressedScale = 0.98f)
+    }
+    val resolvedSelectedContent = if (sharedTrack && selectedContentColor == LocalContentColor.current) {
+        tabRowSelectedContentColor()
+    } else if (glass && selectedContentColor == LocalContentColor.current) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        selectedContentColor
+    }
+    val resolvedUnselectedContent = if (sharedTrack && unselectedContentColor == LocalContentColor.current) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        unselectedContentColor
+    }
     Tab(
         selected = selected,
         onClick = onClick,
@@ -516,10 +683,8 @@ fun GlassTab(
         enabled = enabled,
         text = text,
         icon = icon,
-        selectedContentColor = if (glass && selectedContentColor == LocalContentColor.current) {
-            MaterialTheme.colorScheme.onSecondaryContainer
-        } else selectedContentColor,
-        unselectedContentColor = unselectedContentColor,
+        selectedContentColor = resolvedSelectedContent,
+        unselectedContentColor = resolvedUnselectedContent,
         interactionSource = interactions,
     )
 }
@@ -531,25 +696,162 @@ fun GlassTabRow(
     modifier: Modifier = Modifier,
     containerColor: Color = TabRowDefaults.primaryContainerColor,
     contentColor: Color = TabRowDefaults.primaryContentColor,
-    indicator: @Composable (tabPositions: List<TabPosition>) -> Unit =
-        @Composable { tabPositions ->
-            if (selectedTabIndex < tabPositions.size) {
-                TabRowDefaults.SecondaryIndicator(
-                    Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex])
-                )
-            }
-        },
-    divider: @Composable () -> Unit = @Composable { HorizontalDivider() },
+    indicator: (@Composable (tabPositions: List<TabPosition>) -> Unit)? = null,
+    divider: @Composable () -> Unit = {},
+    input: CampusTabInput = rememberCampusTabInput(),
     tabs: @Composable () -> Unit,
 ) {
-    TabRow(
-        selectedTabIndex = selectedTabIndex,
-        modifier = modifier,
-        containerColor = if (isGlassControl()) Color.Transparent else containerColor,
-        contentColor = contentColor,
-        indicator = indicator,
-        divider = divider,
-        tabs = tabs,
+    val glass = isGlassControl()
+    val selection = tabRowSelectionColor()
+    val selectionBorder = tabRowSelectionBorder()
+    val trackColor = tabRowTrackColor(containerColor)
+    val trackBorder = tabRowTrackBorder()
+    Surface(
+        modifier = modifier.campusTabInput(input),
+        shape = TabTrackShape,
+        color = trackColor,
+        contentColor = if (glass || isUpcControl()) MaterialTheme.colorScheme.onSurface else contentColor,
+        border = trackBorder,
+    ) {
+        Box(Modifier.padding(3.dp)) {
+            TabRow(
+                selectedTabIndex = selectedTabIndex,
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                indicator = indicator ?: { positions ->
+                    CampusTabRowIndicator(
+                        selected = selectedTabIndex,
+                        positions = positions,
+                        color = selection,
+                        border = selectionBorder,
+                        input = input,
+                    )
+                },
+                divider = divider,
+                tabs = { CompositionLocalProvider(LocalSharedTabSelection provides (indicator == null), content = tabs) },
+            )
+        }
+    }
+}
+
+@Suppress("DEPRECATION")
+@Composable
+fun GlassScrollableTabRow(
+    selectedTabIndex: Int,
+    modifier: Modifier = Modifier,
+    containerColor: Color = TabRowDefaults.primaryContainerColor,
+    contentColor: Color = TabRowDefaults.primaryContentColor,
+    edgePadding: Dp = 0.dp,
+    divider: @Composable () -> Unit = {},
+    input: CampusTabInput = rememberCampusTabInput(),
+    tabs: @Composable () -> Unit,
+) {
+    val glass = isGlassControl()
+    val selection = tabRowSelectionColor()
+    val selectionBorder = tabRowSelectionBorder()
+    val trackColor = tabRowTrackColor(containerColor)
+    val trackBorder = tabRowTrackBorder()
+    Surface(
+        modifier = modifier.campusTabInput(input),
+        shape = TabTrackShape,
+        color = trackColor,
+        contentColor = if (glass || isUpcControl()) MaterialTheme.colorScheme.onSurface else contentColor,
+        border = trackBorder,
+    ) {
+        Box(Modifier.padding(3.dp)) {
+            ScrollableTabRow(
+                selectedTabIndex = selectedTabIndex,
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                edgePadding = edgePadding,
+                indicator = { positions ->
+                    CampusTabRowIndicator(
+                        selected = selectedTabIndex,
+                        positions = positions,
+                        color = selection,
+                        border = selectionBorder,
+                        input = input,
+                    )
+                },
+                divider = divider,
+                tabs = { CompositionLocalProvider(LocalSharedTabSelection provides true, content = tabs) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun tabRowTrackColor(fallbackContainer: Color): Color {
+    val dark = isDarkTheme()
+    val scheme = MaterialTheme.colorScheme
+    return when {
+        isGlassControl() -> glassSurfaceColor(scheme.surfaceContainerHigh.copy(alpha = if (dark) 0.56f else 0.78f))
+        isUpcControl() -> if (dark) scheme.surfaceContainerHigh.copy(alpha = 0.78f) else scheme.surfaceContainerLow
+        fallbackContainer != TabRowDefaults.primaryContainerColor -> fallbackContainer
+        else -> scheme.surfaceContainerLow
+    }
+}
+
+@Composable
+private fun tabRowTrackBorder(): BorderStroke {
+    val dark = isDarkTheme()
+    return when {
+        isGlassControl() -> glassBorder()
+        isUpcControl() && dark -> BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+        isUpcControl() -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
+        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+    }
+}
+
+@Composable
+private fun tabRowSelectionColor(): Color = when {
+    isGlassControl() -> MaterialTheme.colorScheme.primary.copy(alpha = if (isDarkTheme()) 0.24f else 0.16f)
+    isUpcControl() && isDarkTheme() -> UPC_DARK_SELECTED_CHIP_BLUE
+    isUpcControl() -> UPC_BRAND_BLUE
+    else -> MaterialTheme.colorScheme.secondaryContainer
+}
+
+@Composable
+private fun tabRowSelectionBorder(): BorderStroke? = when {
+    isGlassControl() -> BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.36f))
+    isUpcControl() && isDarkTheme() -> BorderStroke(0.75.dp, Color(0xFF6BA8DF).copy(alpha = 0.36f))
+    else -> null
+}
+
+@Composable
+private fun tabRowSelectedContentColor(): Color = when {
+    isGlassControl() -> MaterialTheme.colorScheme.primary
+    isUpcControl() -> Color.White
+    else -> MaterialTheme.colorScheme.onSecondaryContainer
+}
+
+@Composable
+private fun CampusTabRowIndicator(
+    selected: Int,
+    positions: List<TabPosition>,
+    color: Color,
+    border: BorderStroke?,
+    input: CampusTabInput,
+) {
+    // Material measures this slot in the same coordinate system as the labels, including scrolling.
+    Box(
+        Modifier.zIndex(-1f).fillMaxSize()
+            .campusTabCapsule(
+                selectedIndex = selected,
+                count = positions.size,
+                color = color,
+                input = input,
+                shape = TabCapsuleShape,
+                trackShape = TabCapsuleShape,
+                border = border,
+            ) { index, size, density, direction ->
+                positions.getOrNull(index)?.let { position ->
+                    val left = with(density) { position.left.toPx() }
+                    val width = with(density) { position.width.toPx() }
+                    val x = if (direction == LayoutDirection.Ltr) left else size.width - left - width
+                    Rect(x, 0f, x + width, size.height.toFloat())
+                }
+            },
     )
 }
 
@@ -567,7 +869,8 @@ fun SingleChoiceSegmentedButtonRowScope.GlassSegmentedButton(
     icon: @Composable () -> Unit = { SegmentedButtonDefaults.Icon(selected) },
     label: @Composable () -> Unit,
 ) {
-    val interactions = glassInteractions(interactionSource)
+    val interactions = clickableInteractions(interactionSource)
+    val sharedCapsule = colors.activeContainerColor == Color.Transparent && colors.inactiveContainerColor == Color.Transparent
     val resolvedBorder = border ?: if (isGlassControl() && enabled) glassBorder() else
         SegmentedButtonDefaults.borderStroke(
             when {
@@ -581,7 +884,9 @@ fun SingleChoiceSegmentedButtonRowScope.GlassSegmentedButton(
         selected = selected,
         onClick = onClick,
         shape = shape,
-        modifier = modifier.glassControlDecoration(shape, interactions, enabled),
+        modifier = modifier.campusPressScale(interactions, pressedScale = 0.96f).let {
+            if (sharedCapsule) it else it.glassControlDecoration(shape, interactions, enabled)
+        },
         enabled = enabled,
         colors = if (isGlassControl()) colors.copy(
             activeContainerColor = glassSurfaceColor(colors.activeContainerColor),

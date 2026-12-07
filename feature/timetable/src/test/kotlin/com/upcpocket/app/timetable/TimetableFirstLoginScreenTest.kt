@@ -151,7 +151,11 @@ class TimetableFirstLoginScreenTest {
         rule.waitForIdle()
 
         assertEquals(
-            listOf(TimetableModuleId.TIMETABLE, TimetableModuleId.TODO_SCHEDULE),
+            listOf(
+                TimetableModuleId.TIMETABLE,
+                TimetableModuleId.PERSONAL_AGENDA,
+                TimetableModuleId.TODO_SCHEDULE,
+            ),
             order,
         )
         val reorderedTodoTop = rule.onNodeWithTag("timetable_module_todo_schedule")
@@ -159,6 +163,64 @@ class TimetableFirstLoginScreenTest {
         val reorderedTimetableTop = rule.onNodeWithTag("timetable_module_timetable")
             .fetchSemanticsNode().boundsInRoot.top
         assertTrue("拖放后周课表模块应位于日程待办上方", reorderedTimetableTop < reorderedTodoTop)
+    }
+
+    @Test
+    fun personalAgendaModuleIsDecoupledAndCanBeReorderedIndependently() {
+        val viewModel = TimetableViewModel(
+            service(ProgrammedTransport { error("personal agenda reorder test must not query the school") }),
+        )
+        val today = LocalDate.now(TIMETABLE_ZONE)
+        val agenda = FakeAgenda(
+            listOf(agendaEntry("a-today", "今日本机日程", today, 9)),
+        )
+        var order by mutableStateOf(TimetableModuleId.DEFAULT_ORDER)
+        rule.setContent {
+            CompositionLocalProvider(
+                LocalPluginPageActive provides false,
+                LocalTimetablePersonalAgenda provides agenda,
+                LocalTimetableModuleLayout provides TimetableModuleLayout(
+                    order = order,
+                    reorderEnabled = true,
+                    onOrderChange = { order = it },
+                ),
+            ) {
+                MaterialTheme {
+                    TimetableScreen(
+                        viewModel = viewModel,
+                        onOpenAccountSettings = {},
+                    )
+                }
+            }
+        }
+
+        val initialAgendaBounds = rule.onNodeWithTag("timetable_module_personal_agenda")
+            .fetchSemanticsNode().boundsInRoot
+        val initialTimetableBounds = rule.onNodeWithTag("timetable_module_timetable")
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("个人日程默认位于周课表上方", initialAgendaBounds.bottom <= initialTimetableBounds.top + 1f)
+
+        rule.onNodeWithTag("timetable_module_personal_agenda").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100L)
+            moveBy(Offset(0f, height * 2.2f), delayMillis = 120L)
+            up()
+        }
+        rule.waitForIdle()
+
+        assertEquals(
+            listOf(
+                TimetableModuleId.TODO_SCHEDULE,
+                TimetableModuleId.TIMETABLE,
+                TimetableModuleId.PERSONAL_AGENDA,
+            ),
+            order,
+        )
+        val reorderedAgendaTop = rule.onNodeWithTag("timetable_module_personal_agenda")
+            .fetchSemanticsNode().boundsInRoot.top
+        val reorderedTimetableTop = rule.onNodeWithTag("timetable_module_timetable")
+            .fetchSemanticsNode().boundsInRoot.top
+        assertTrue("拖放后个人日程模块应独立移至周课表下方", reorderedTimetableTop < reorderedAgendaTop)
     }
 
     @Test
@@ -217,6 +279,10 @@ class TimetableFirstLoginScreenTest {
             }
         }
         rule.waitUntil(5_000) {
+            service.state.value.connection == TimetableConnection.IDLE
+        }
+        rule.onNodeWithText("立即同步").performScrollTo().performClick()
+        rule.waitUntil(5_000) {
             service.state.value.weekState == TimetableWeekState.READY
         }
         rule.waitForIdle()
@@ -255,20 +321,24 @@ class TimetableFirstLoginScreenTest {
             .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
         assertEquals(allModeRequests, requests)
 
-        // 切回「全部」：待办回到原位置，日程卡与标记恢复，仍停在第 8 周。
+        // 切回「全部」：待办与个人日程回到原位置，日程卡与标记恢复，仍停在第 8 周。
         rule.onNodeWithText("全部").performScrollTo()
             .performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         assertEquals(TimetableDisplayMode.ALL, modeChanges.last())
         rule.onNodeWithText("合并日程槽位").assertExists()
+        rule.onNodeWithTag("timetable_module_personal_agenda").assertExists()
         rule.onNodeWithTag("timetable_personal_agenda").assertExists()
         rule.onNodeWithTag("timetable_day_agenda_2026-10-28", useUnmergedTree = true)
             .assertExists()
         val todoTop = rule.onNodeWithTag("timetable_module_todo_schedule")
             .fetchSemanticsNode().boundsInRoot.top
+        val agendaTop = rule.onNodeWithTag("timetable_module_personal_agenda")
+            .fetchSemanticsNode().boundsInRoot.top
         val timetableTop = rule.onNodeWithTag("timetable_module_timetable")
             .fetchSemanticsNode().boundsInRoot.top
-        assertTrue("切回全部后日程待办应回到周课表上方", todoTop < timetableTop)
+        assertTrue("切回全部后日程待办应位于个人日程上方", todoTop < agendaTop)
+        assertTrue("切回全部后个人日程应位于周课表上方", agendaTop < timetableTop)
         rule.onNodeWithText("第 8 周").assertExists()
         assertEquals(allModeRequests, requests)
 
@@ -278,6 +348,12 @@ class TimetableFirstLoginScreenTest {
             .performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithText("第 9 周")
             .performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitUntil(5_000) {
+            service.state.value.selectedWeek == 9 &&
+                service.state.value.weekState == TimetableWeekState.NOT_QUERIED
+        }
+        assertEquals(allModeRequests, requests)
+        rule.onNodeWithText("拉取本周课表").performScrollTo().performClick()
         rule.waitUntil(5_000) {
             service.state.value.selectedWeek == 9 &&
                 service.state.value.weekState == TimetableWeekState.EMPTY
@@ -349,6 +425,10 @@ class TimetableFirstLoginScreenTest {
             }
         }
         rule.waitUntil(5_000) {
+            service.state.value.connection == TimetableConnection.IDLE
+        }
+        rule.onNodeWithText("立即同步").performScrollTo().performClick()
+        rule.waitUntil(5_000) {
             service.state.value.connection == TimetableConnection.INTERACTION_REQUIRED
         }
         rule.onNodeWithText("学校登录").assertIsDisplayed().performClick()
@@ -406,6 +486,10 @@ class TimetableFirstLoginScreenTest {
             }
         }
         rule.waitUntil(5_000) {
+            service.state.value.connection == TimetableConnection.IDLE
+        }
+        rule.onNodeWithText("立即同步").performScrollTo().performClick()
+        rule.waitUntil(5_000) {
             service.state.value.weekState == TimetableWeekState.READY &&
                 service.state.value.connection == TimetableConnection.CONNECTED
         }
@@ -428,15 +512,13 @@ class TimetableFirstLoginScreenTest {
         }
         rule.onNodeWithText("日期").assertDoesNotExist()
         rule.onNodeWithText("学校登录").assertDoesNotExist()
-        rule.onNodeWithText("账号已保存，点击右上角刷新读取课表。")
-            .assertIsDisplayed()
+        rule.onNodeWithText("立即同步").assertIsDisplayed()
         rule.onNodeWithContentDescription("刷新课表").performClick()
         rule.waitUntil(5_000) {
             service.state.value.connection == TimetableConnection.CONNECTED &&
                 service.state.value.weekState == TimetableWeekState.READY
         }
-        rule.onNodeWithText("账号已保存，点击右上角刷新读取课表。")
-            .assertDoesNotExist()
+        rule.onNodeWithText("立即同步").assertDoesNotExist()
     }
 
     private fun json(body: String): TimetableHttpResponse = TimetableHttpResponse(

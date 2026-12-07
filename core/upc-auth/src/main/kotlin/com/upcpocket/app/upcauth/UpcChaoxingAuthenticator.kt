@@ -87,7 +87,7 @@ class UpcChaoxingAuthenticator internal constructor(
     private val credentials: SchoolCredentialAccess,
     private val transport: UpcAuthTransport,
 ) {
-    constructor(credentials: SchoolCredentialAccess) : this(credentials, OkHttpUpcAuthTransport())
+    constructor(credentials: SchoolCredentialAccess) : this(credentials, OkHttpUpcAuthTransport(recoverConnectionRoutes = true))
 
     @OptIn(RestrictedSchoolCredentialUse::class)
     suspend fun authenticate(

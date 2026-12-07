@@ -1,5 +1,26 @@
 package com.upcpocket.app.ui.todo
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.animateBounds
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.platform.LocalConfiguration
+import com.upcpocket.app.ui.components.campusReducedReflowFade
+import androidx.compose.ui.layout.LookaheadScope
+import com.upcpocket.app.ui.components.rememberCampusReducedMotion
+import com.upcpocket.app.ui.components.CampusSheetOrigin
+import com.upcpocket.app.ui.components.CampusRetainedSheet
+import com.upcpocket.app.ui.components.rememberCampusSheetSource
+import com.upcpocket.app.ui.components.campusSheetSource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -90,6 +112,7 @@ private val WEEKDAY_LABELS = listOf("日", "一", "二", "三", "四", "五", "�
  * [zone] 为 null 时随前台恢复和分钟刷新重新读取设备时区；测试可显式注入固定时区
  * 与 [clock]，避免依赖运行环境。
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun TodoScheduleSection(
     store: TodoStore,
@@ -131,6 +154,10 @@ fun TodoScheduleSection(
     var adding by rememberSaveable { mutableStateOf(false) }
     var editorTaskId by rememberSaveable { mutableStateOf<String?>(null) }
     var agendaRequest by rememberSaveable { mutableStateOf<AgendaEditorRequest?>(null) }
+    var editorOrigin by remember { mutableStateOf<CampusSheetOrigin?>(null) }
+    var agendaOrigin by remember { mutableStateOf<CampusSheetOrigin?>(null) }
+    var originRequest by remember { mutableStateOf<AgendaEditorRequest?>(null) }
+    val addSource = rememberCampusSheetSource()
     var expanded by rememberSaveable { mutableStateOf(false) }
     var completionOverrides by remember {
         mutableStateOf(emptyMap<String, TodoCompletionOverride>())
@@ -197,11 +224,15 @@ fun TodoScheduleSection(
         if (ready.snapshot.tasks.none { it.id == id }) editorTaskId = null
     }
 
-    fun startAdding() {
+    fun startAdding(origin: CampusSheetOrigin?) {
+        editorOrigin = origin
         editorTaskId = null
         val scheduleStore = personalScheduleStore
         if (scheduleStore != null) {
-            agendaRequest = AgendaEditorRequest.Add(selectedDate, effectiveZone)
+            val request = AgendaEditorRequest.Add(selectedDate, effectiveZone)
+            agendaOrigin = origin
+            originRequest = request
+            agendaRequest = request
         } else {
             adding = true
         }
@@ -302,7 +333,12 @@ fun TodoScheduleSection(
         .takeIf { dayTasks.isNotEmpty() }
         ?.let { "$it 项未完成" }
 
-    GlassCard(modifier = modifier.fillMaxWidth().testTag("todo_schedule_section")) {
+    val reducedMotion = rememberCampusReducedMotion()
+    val configuration = LocalConfiguration.current
+    val layoutKey = listOf(configuration.screenWidthDp, configuration.screenHeightDp, configuration.densityDpi, configuration.fontScale)
+    val taskStructure = listOf(selectedDate, expanded, dayTasks.map { it.id })
+    val taskFade = if (reducedMotion) Modifier.campusReducedReflowFade(taskStructure, listOf(selectedDate, layoutKey)) else Modifier
+    GlassCard(modifier = modifier.fillMaxWidth().then(taskFade).testTag("todo_schedule_section")) {
         Column(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -318,8 +354,8 @@ fun TodoScheduleSection(
                     modifier = Modifier.testTag("todo_schedule_all"),
                 ) { Text("全部待办") }
                 GlassIconButton(
-                    onClick = ::startAdding,
-                    modifier = Modifier.testTag("todo_schedule_add"),
+                    onClick = { startAdding(addSource.capture()) },
+                    modifier = Modifier.campusSheetSource(addSource).testTag("todo_schedule_add"),
                 ) {
                     Icon(
                         Icons.Filled.Add,
@@ -411,106 +447,92 @@ fun TodoScheduleSection(
                     store = scheduleStore,
                     date = selectedDate,
                     zone = effectiveZone,
-                    onEdit = { schedule ->
-                        agendaRequest = AgendaEditorRequest.EditSchedule(schedule.id)
+                    onEdit = { schedule, origin ->
+                        val request = AgendaEditorRequest.EditSchedule(schedule.id)
+                        agendaOrigin = origin
+                        originRequest = request
+                        agendaRequest = request
                     },
                 )
             }
 
-            when {
-                loadState is TodoScheduleLoad.Failed -> Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "待办读取失败。",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    CampusTextButton(
-                        onClick = { readGeneration++ },
-                        modifier = Modifier.testTag("todo_schedule_retry"),
-                    ) { Text("重试") }
-                }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                when {
+                    loadState is TodoScheduleLoad.Failed -> Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "待办读取失败。",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        CampusTextButton(
+                            onClick = { readGeneration++ },
+                            modifier = Modifier.testTag("todo_schedule_retry"),
+                        ) { Text("重试") }
+                    }
 
-                loadedSnapshot != null -> {
-                    val readyTasks = loadedSnapshot.tasks
-                    if (readyTasks.isEmpty()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "暂无待办",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                            )
-                            CampusTextButton(onClick = ::startAdding) { Text("添加一条") }
-                        }
-                    } else if (dayTasks.isEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                "这天没有待办。",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (unscheduledOpen > 0) {
-                                Text(
-                                    "另有 $unscheduledOpen 项未设置时间。",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                    loadedSnapshot != null -> {
+                        val readyTasks = loadedSnapshot.tasks
+                        val visibleTasks = if (expanded) dayTasks else dayTasks.take(VISIBLE_TASK_LIMIT)
+                        val staged = rememberTodoStagedRows(visibleTasks, { it.id }, listOf(selectedDate, layoutKey), reducedMotion)
+                        if (readyTasks.isEmpty()) {
+                            Row(modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("暂无待办", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                                val emptyAddSource = rememberCampusSheetSource()
+                                CampusTextButton(onClick = { startAdding(emptyAddSource.capture()) }, modifier = Modifier.campusSheetSource(emptyAddSource)) { Text("添加一条") }
+                            }
+                        } else if (dayTasks.isEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("这天没有待办。", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (unscheduledOpen > 0) Text("另有 $unscheduledOpen 项未设置时间。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                    } else {
-                        val visibleTasks = if (expanded) {
-                            dayTasks
-                        } else {
-                            dayTasks.take(VISIBLE_TASK_LIMIT)
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            visibleTasks.forEach { task ->
-                                key(task.id) {
-                                    ScheduleTaskRow(
-                                        task = task,
-                                        now = now,
-                                        zone = effectiveZone,
-                                        completionOverride = completionOverrides[task.id],
-                                        submitting = task.id in inFlightSubmissions,
-                                        onToggle = { target -> submitCompletion(task, target) },
-                                        onEdit = {
-                                            adding = false
-                                            editorTaskId = task.id
-                                        },
-                                    )
+                        key(layoutKey) {
+                            LookaheadScope {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    staged.forEach { task ->
+                                        key(task.id) {
+                                            val present = visibleTasks.any { it.id == task.id }
+                                            TodoStagedVisibility(present, reducedMotion) { interactive ->
+                                                ScheduleTaskRow(
+                                                    task = task,
+                                                    modifier = (if (reducedMotion) Modifier else Modifier.animateBounds(
+                                                        lookaheadScope = this@LookaheadScope,
+                                                        boundsTransform = BoundsTransform { initial, target ->
+                                                            if (initial.size != target.size) snap() else tween(300, easing = FastOutSlowInEasing)
+                                                        },
+                                                    )).then(if (interactive) Modifier else Modifier.clearAndSetSemantics {}),
+                                                    now = now, zone = effectiveZone,
+                                                    completionOverride = completionOverrides[task.id],
+                                                    submitting = !interactive || task.id in inFlightSubmissions,
+                                                    onToggle = { target -> submitCompletion(task, target) },
+                                                    onEdit = { origin -> editorOrigin = origin; adding = false; editorTaskId = task.id },
+                                                    enabled = interactive,
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                         if (dayTasks.size > VISIBLE_TASK_LIMIT) {
-                            CampusTextButton(
-                                onClick = { expanded = !expanded },
-                                modifier = Modifier.testTag("todo_schedule_expand"),
-                            ) {
-                                Text(
-                                    if (expanded) {
-                                        "收起"
-                                    } else {
-                                        "展开另外 ${dayTasks.size - VISIBLE_TASK_LIMIT} 项"
-                                    },
-                                )
+                            CampusTextButton(onClick = { expanded = !expanded }, modifier = Modifier.testTag("todo_schedule_expand")) {
+                                Text(if (expanded) "收起" else "展开另外 ${dayTasks.size - VISIBLE_TASK_LIMIT} 项")
                             }
                         }
                     }
+
+                    else -> Text(
+                        "正在读取待办",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
                 }
 
-                else -> Text(
-                    "正在读取待办",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 4.dp),
-                )
             }
 
             pendingDeletion?.let { pending ->
@@ -542,21 +564,27 @@ fun TodoScheduleSection(
         }
     }
 
-    if (adding || editorTask != null) {
-        TodoEditorSheet(
-            store = store,
-            initialTask = editorTask,
-            onDismiss = {
-                adding = false
-                editorTaskId = null
-            },
-            onDeleted = { deleted ->
-                // 与完整待办编辑器一致：删除后在同一页给一次恢复机会。
-                pendingDeletion = deleted
-                undoMessage = null
-            },
-        )
+    val editorIdentity = rememberSaveable(adding, editorTaskId) { java.util.UUID.randomUUID().toString() }
+    val content: @Composable (Pair<String, TodoTask?>, Boolean) -> Unit = { editor, visible ->
+        androidx.compose.runtime.key(editor.first) {
+            TodoEditorSheet(
+                visible = visible,
+                store = store,
+                initialTask = editor.second,
+                onDismiss = {
+                    adding = false
+                    editorTaskId = null
+                },
+                onDeleted = { deleted ->
+                    // 与完整待办编辑器一致：删除后在同一页给一次恢复机会。
+                    pendingDeletion = deleted
+                    undoMessage = null
+                },
+            )
+        }
     }
+    val editorValue = if (adding || editorTask != null) editorIdentity to editorTask else null
+    CampusRetainedSheet(editorValue, editorOrigin, content)
 
     val scheduleStore = personalScheduleStore
     if (scheduleStore != null) {
@@ -565,6 +593,7 @@ fun TodoScheduleSection(
             todoStore = store,
             personalScheduleStore = scheduleStore,
             request = activeAgendaRequest,
+            origin = agendaOrigin.takeIf { activeAgendaRequest != null && activeAgendaRequest === originRequest },
             onDismiss = {
                 // 旧面板的异步收尾（如 NonCancellable 删除）不得清掉随后打开的新请求。
                 if (agendaRequest === activeAgendaRequest) {
@@ -637,12 +666,13 @@ private fun ScheduleDayCell(
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun ScheduleDayList(
     store: PersonalScheduleStore,
     date: LocalDate,
     zone: ZoneId,
-    onEdit: (PersonalSchedule) -> Unit,
+    onEdit: (PersonalSchedule, CampusSheetOrigin?) -> Unit,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     var readGeneration by rememberSaveable { mutableIntStateOf(0) }
@@ -668,8 +698,13 @@ private fun ScheduleDayList(
         }
     }
 
+    val reducedMotion = rememberCampusReducedMotion()
+    val configuration = LocalConfiguration.current
+    val layoutKey = listOf(configuration.screenWidthDp, configuration.screenHeightDp, configuration.densityDpi, configuration.fontScale)
+    val scheduleIds = (loadState as? ScheduleListLoad.Ready)?.schedules?.map { it.id }
+    val scheduleFade = if (reducedMotion) Modifier.campusReducedReflowFade(scheduleIds, listOf(date, layoutKey)) else Modifier
     Column(
-        modifier = Modifier.fillMaxWidth().testTag("todo_schedule_schedule_list"),
+        modifier = Modifier.fillMaxWidth().then(scheduleFade).testTag("todo_schedule_schedule_list"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
@@ -687,54 +722,64 @@ private fun ScheduleDayList(
                 )
             }
         }
-        when (val state = loadState) {
-            ScheduleListLoad.Failed -> Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "日程读取失败。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                CampusTextButton(
-                    onClick = { readGeneration++ },
-                    modifier = Modifier.testTag("todo_schedule_schedule_retry"),
-                ) { Text("重试") }
-            }
-
-            is ScheduleListLoad.Ready -> {
-                val schedules = PersonalSchedulePresentation.sorted(state.schedules)
-                if (schedules.isEmpty()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            when (val state = loadState) {
+                ScheduleListLoad.Failed -> Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        "这天没有日程。",
+                        "日程读取失败。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("todo_schedule_schedule_empty"),
+                        modifier = Modifier.weight(1f),
                     )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        schedules.forEach { schedule ->
-                            key(schedule.id) {
-                                ScheduleItemRow(
-                                    schedule = schedule,
-                                    date = date,
-                                    zone = zone,
-                                    onEdit = { onEdit(schedule) },
-                                )
+                    CampusTextButton(
+                        onClick = { readGeneration++ },
+                        modifier = Modifier.testTag("todo_schedule_schedule_retry"),
+                    ) { Text("重试") }
+                }
+
+                is ScheduleListLoad.Ready -> {
+                    val schedules = PersonalSchedulePresentation.sorted(state.schedules)
+                    val staged = rememberTodoStagedRows(schedules, { it.id }, listOf(date, layoutKey), reducedMotion)
+                    if (schedules.isEmpty()) {
+                        Text("这天没有日程。", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("todo_schedule_schedule_empty"))
+                    }
+                    key(layoutKey) {
+                        LookaheadScope {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                staged.forEach { schedule ->
+                                    key(schedule.id) {
+                                        val present = schedules.any { it.id == schedule.id }
+                                        TodoStagedVisibility(present, reducedMotion) { interactive ->
+                                            ScheduleItemRow(
+                                                schedule = schedule, date = date, zone = zone,
+                                                onEdit = { origin -> onEdit(schedule, origin) }, enabled = interactive,
+                                                modifier = (if (reducedMotion) Modifier else Modifier.animateBounds(
+                                                    lookaheadScope = this@LookaheadScope,
+                                                    boundsTransform = BoundsTransform { initial, target ->
+                                                        if (initial.size != target.size) snap() else tween(300, easing = FastOutSlowInEasing)
+                                                    },
+                                                )).then(if (interactive) Modifier else Modifier.clearAndSetSemantics {}),
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            else -> Text(
-                "正在读取日程",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("todo_schedule_schedule_loading"),
-            )
+                else -> Text(
+                    "正在读取日程",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("todo_schedule_schedule_loading"),
+                )
+            }
         }
     }
 }
@@ -744,15 +789,24 @@ private fun ScheduleItemRow(
     schedule: PersonalSchedule,
     date: LocalDate,
     zone: ZoneId,
-    onEdit: () -> Unit,
+    onEdit: (CampusSheetOrigin?) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val source = rememberCampusSheetSource(
+        color = scheme.surfaceContainerHigh.copy(alpha = 0.55f).compositeOver(scheme.surfaceContainerLow),
+        cornerRadius = 14.dp,
+        title = schedule.title,
+    )
     GlassSurface(
-        onClick = onEdit,
+        onClick = { onEdit(source.capture()) },
+        enabled = enabled,
         shape = RoundedCornerShape(14.dp),
         color = scheme.surfaceContainerHigh.copy(alpha = 0.55f),
         border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
-        modifier = Modifier
+        modifier = modifier
+            .campusSheetSource(source)
             .fillMaxWidth()
             .testTag("todo_schedule_item_${schedule.id}"),
     ) {
@@ -813,12 +867,19 @@ private fun ScheduleTaskRow(
     completionOverride: TodoCompletionOverride?,
     submitting: Boolean,
     onToggle: (Boolean) -> Unit,
-    onEdit: () -> Unit,
+    onEdit: (CampusSheetOrigin?) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val source = rememberCampusSheetSource(
+        color = scheme.surfaceContainerHigh.copy(alpha = 0.55f).compositeOver(scheme.surfaceContainerLow),
+        cornerRadius = 14.dp,
+        title = task.title,
+    )
     val completed = completionOverride?.completed ?: task.completed
     // 与 submitCompletion 的拒绝条件保持一致，避免可点击但提交被丢弃。
     val pending = completionOverride != null || submitting
-    val scheme = MaterialTheme.colorScheme
     val deadline = task.dueAt
     val accent = if (!completed && deadline != null && deadline <= now) {
         scheme.error
@@ -826,11 +887,12 @@ private fun ScheduleTaskRow(
         scheduleAccent(scheme, task.id)
     }
     GlassSurface(
-        onClick = onEdit,
+        onClick = { onEdit(source.capture()) },
+        enabled = enabled,
         shape = RoundedCornerShape(14.dp),
         color = scheme.surfaceContainerHigh.copy(alpha = 0.55f),
         border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
-        modifier = Modifier.fillMaxWidth().testTag("todo_schedule_task_${task.id}"),
+        modifier = modifier.campusSheetSource(source).fillMaxWidth().testTag("todo_schedule_task_${task.id}"),
     ) {
         Row(
             modifier = Modifier
@@ -916,4 +978,36 @@ private sealed interface ScheduleListLoad {
     data object Loading : ScheduleListLoad
     data object Failed : ScheduleListLoad
     data class Ready(val schedules: List<PersonalSchedule>) : ScheduleListLoad
+}
+
+
+/** Stages removed rows for their exit only; rows have no subscriptions of their own. */
+@Composable
+private fun <T> rememberTodoStagedRows(
+    current: List<T>, id: (T) -> String, resetKey: Any?, reduced: Boolean,
+): List<T> {
+    val staged = remember(resetKey) { mutableStateListOf<T>().also { it.addAll(current) } }
+    val ids = current.map(id)
+    SideEffect {
+        val removed = staged.filter { id(it) !in ids }
+        val desired = current + if (reduced) emptyList() else removed
+        if (staged.toList() != desired) { staged.clear(); staged.addAll(desired) }
+    }
+    LaunchedEffect(ids, resetKey, reduced) {
+        if (!reduced) delay(90)
+        staged.removeAll { id(it) !in ids }
+    }
+    return staged.toList()
+}
+
+@Composable
+private fun TodoStagedVisibility(present: Boolean, reduced: Boolean, content: @Composable (Boolean) -> Unit) {
+    val transition = remember { MutableTransitionState(false) }
+    transition.targetState = present
+    AnimatedVisibility(
+        visibleState = transition,
+        enter = if (reduced) fadeIn(tween(0)) else fadeIn(tween(150, delayMillis = 150)),
+        exit = if (reduced) fadeOut(tween(0)) else fadeOut(tween(90)),
+        content = { content(present && transition.currentState) },
+    )
 }

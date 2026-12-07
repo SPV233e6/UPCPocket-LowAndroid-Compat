@@ -1,0 +1,20 @@
+{
+  "helper_removed": true,
+  "probe_files_removed": true,
+  "network": {
+    "wifi_on": "1",
+    "mobile_data": "1"
+  },
+  "rotation": {
+    "accelerometer_rotation": "0",
+    "user_rotation": "0"
+  },
+  "temporary_widget_bindings": 0,
+  "active_synthetic_notifications": 0,
+  "fatal_process_markers": 0,
+  "phone_animation_scales": {
+    "animator_duration_scale": "1.0",
+    "transition_animation_scale": "1.0",
+    "window_animation_scale": "1.0"
+  }
+}

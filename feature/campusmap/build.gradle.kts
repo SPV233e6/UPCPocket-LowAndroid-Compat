@@ -6,29 +6,10 @@ plugins {
 
 android {
     namespace = "com.upcpocket.app.feature.campusmap"
-    compileSdk = 36
-
-    defaultConfig {
-        minSdk = 28
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    buildFeatures {
-        compose = true
-    }
-}
-
-kotlin {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-    }
 }
 
 dependencies {
+    implementation(project(":core:designsystem"))
     implementation(project(":core:plugin-api"))
     implementation(project(":core:plugin-ui"))
 

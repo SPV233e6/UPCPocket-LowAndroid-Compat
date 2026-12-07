@@ -1,5 +1,21 @@
 package com.upcpocket.app.timetable
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.animateBounds
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +41,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -34,8 +51,10 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import com.upcpocket.app.ui.components.GlassDropdownMenu as DropdownMenu
 import com.upcpocket.app.ui.components.GlassDropdownMenuItem as DropdownMenuItem
@@ -50,40 +69,82 @@ import androidx.compose.material3.Scaffold
 import com.upcpocket.app.ui.components.GlassSurface as Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.upcpocket.app.plugin.ui.LocalDockClearance
 import com.upcpocket.app.plugin.ui.LocalPluginPageActive
+import com.upcpocket.app.ui.components.CampusMotion
+import com.upcpocket.app.ui.components.CampusSheetOrigin
+import com.upcpocket.app.ui.components.CampusRetainedSheet
+import com.upcpocket.app.ui.components.campusSheetSource
+import com.upcpocket.app.ui.components.rememberCampusSheetSource
+import com.upcpocket.app.ui.components.withReturnTo
+import com.upcpocket.app.ui.components.campusReducedReflowFade
 import com.upcpocket.app.ui.components.CampusSegmentedTabs
+import com.upcpocket.app.ui.components.rememberCampusTabInput
+import com.upcpocket.app.ui.components.rememberCampusReducedMotion
+import com.upcpocket.app.ui.components.rememberCampusTabPaneMotion
+import com.upcpocket.app.ui.components.campusTabPane
 import com.upcpocket.app.ui.components.GlassCard
 import com.upcpocket.app.ui.components.ReorderableModuleColumn
 import com.upcpocket.app.ui.components.glassHighlight
@@ -98,18 +159,25 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * 课表页可长按拖动排序的功能模块标识。
  *
- * 仅控制展示顺序；日程待办是否合入课表页仍由宿主 [LocalTimetableTodoSlot] 决定。
+ * 仅控制展示顺序；日程待办是否合入课表页由宿主 [LocalTimetableTodoSlot] 决定，
+ * 个人日程卡是否显示由 [LocalTimetablePersonalAgenda] 与展示范围共同决定。
  */
 enum class TimetableModuleId(val label: String) {
     TODO_SCHEDULE("日程待办"),
+    PERSONAL_AGENDA("个人日程"),
     TIMETABLE("周课表");
 
     companion object {
-        val DEFAULT_ORDER: List<TimetableModuleId> = listOf(TODO_SCHEDULE, TIMETABLE)
+        val DEFAULT_ORDER: List<TimetableModuleId> = listOf(
+            TODO_SCHEDULE,
+            PERSONAL_AGENDA,
+            TIMETABLE,
+        )
 
         fun fromStoredValue(raw: String?): List<TimetableModuleId> {
             if (raw.isNullOrBlank()) return DEFAULT_ORDER
@@ -208,16 +276,55 @@ private fun TimetableActiveEffect(viewModel: TimetableViewModel) {
     }
 }
 
-@Composable
-private fun TimetableHomeActiveEffect(
-    service: TimetableService,
-    accountEpoch: Long,
+// Only drawing data is retained; the underlying cards and their subscriptions leave composition.
+private class TimetableExitFrame {
+    var position: Offset? = null
+    var viewportSize: IntSize = IntSize.Zero
+    var scroll: Int = -1
+    var recorded = false
+}
+
+private class TimetableExitViewport {
+    var coordinates: LayoutCoordinates? = null
+}
+
+private fun Modifier.timetableExitCapture(
+    frame: TimetableExitFrame,
+    layer: GraphicsLayer,
+    viewport: TimetableExitViewport,
+    viewportSize: IntSize,
+    scrollState: ScrollState,
+    enabled: Boolean,
+): Modifier = onGloballyPositioned { child ->
+    val host = viewport.coordinates
+    frame.position = if (host != null && host.isAttached && child.isAttached) {
+        host.localPositionOf(child, Offset.Zero)
+    } else null
+}.drawWithContent {
+    if (enabled && viewportSize != IntSize.Zero && frame.position != null) {
+        layer.alpha = 1f
+        layer.record { this@drawWithContent.drawContent() }
+        frame.viewportSize = viewportSize
+        frame.scroll = scrollState.value
+        frame.recorded = true
+        drawLayer(layer)
+    } else {
+        frame.recorded = false
+        drawContent()
+    }
+}
+
+private fun DrawScope.drawTimetableExitFrame(
+    frame: TimetableExitFrame,
+    layer: GraphicsLayer,
+    viewportSize: IntSize,
+    scroll: Int,
+    alpha: Float,
 ) {
-    val active = LocalPluginPageActive.current
-    // 首页激活或账号代次变化时恢复一次本机缓存；时钟只由 TodayPanel 在 UI 本地更新。
-    LaunchedEffect(active, accountEpoch, service) {
-        if (!active) return@LaunchedEffect
-        service.restoreTodayFromCache()
+    val position = frame.position
+    if (frame.recorded && position != null && frame.viewportSize == viewportSize && frame.scroll == scroll) {
+        layer.alpha = alpha
+        translate(position.x, position.y) { drawLayer(layer) }
     }
 }
 
@@ -232,6 +339,8 @@ internal fun TimetableScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val dockClearance = LocalDockClearance.current
     var detail by remember { mutableStateOf<TimetableMeetingSelection?>(null) }
+    var capturedOrigin by remember { mutableStateOf<CampusSheetOrigin?>(null) }
+    var detailOrigin by remember { mutableStateOf<CampusSheetOrigin?>(null) }
     var loginVisible by remember { mutableStateOf(false) }
     var loginUrl by remember { mutableStateOf<String?>(null) }
     var loginHint by remember { mutableStateOf<String?>(null) }
@@ -280,6 +389,11 @@ internal fun TimetableScreen(
         displayPreference.mode != TimetableDisplayMode.ALL
     // 同一个可见性条件过滤待办槽位与个人日程：仅课程时二者均不进入组合，相关的
     // 窗口订阅、30 秒计时、日期入口和弹层随之停止或撤下，课程与选周保持不变。
+    val displayTabInput = rememberCampusTabInput()
+    val displayPaneMotion = rememberCampusTabPaneMotion(
+        if (coursesOnly) TimetableDisplayMode.COURSES_ONLY.ordinal else TimetableDisplayMode.ALL.ordinal,
+        displayTabInput,
+    )
     val visibleTodoSlot = todoSlot.takeUnless { coursesOnly }
     val visiblePersonalAgenda = personalAgenda.takeUnless { coursesOnly }
     // 日期与当日列表都是本机状态；保存 epochDay，配置变更后仍停留在同一日期。
@@ -287,6 +401,8 @@ internal fun TimetableScreen(
         mutableLongStateOf(LocalDate.now(TIMETABLE_ZONE).toEpochDay())
     }
     var agendaSheetEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var agendaSheetOrigin by remember { mutableStateOf<CampusSheetOrigin?>(null) }
+    var agendaSheetHandedOff by remember { mutableStateOf(false) }
     val agendaDate = LocalDate.ofEpochDay(agendaEpochDay)
     val agendaNowMillis = if (visiblePersonalAgenda != null) {
         rememberAgendaNowMillis()
@@ -341,9 +457,13 @@ internal fun TimetableScreen(
     val normalizedOrder = remember(moduleLayout.order) {
         normalizeModuleOrder(moduleLayout.order, TimetableModuleId.DEFAULT_ORDER)
     }
-    val visibleModules = remember(normalizedOrder, visibleTodoSlot != null) {
+    val visibleModules = remember(normalizedOrder, visibleTodoSlot != null, visiblePersonalAgenda != null) {
         normalizedOrder.filter { module ->
-            module != TimetableModuleId.TODO_SCHEDULE || visibleTodoSlot != null
+            when (module) {
+                TimetableModuleId.TODO_SCHEDULE -> visibleTodoSlot != null
+                TimetableModuleId.PERSONAL_AGENDA -> visiblePersonalAgenda != null
+                TimetableModuleId.TIMETABLE -> true
+            }
         }
     }
     val onReorderFinished = remember(normalizedOrder, moduleLayout.onOrderChange) {
@@ -352,7 +472,63 @@ internal fun TimetableScreen(
         }
     }
     val timetableIsGrouped = !state.accountBlocked && state.accountSavedUnverified
+    val pageActive = LocalPluginPageActive.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var lifecycleStarted by remember(lifecycle) {
+        mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, _ ->
+            lifecycleStarted = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val canRecord = pageActive && lifecycleStarted
+    val reducedMotion = rememberCampusReducedMotion()
+    val exitAlpha = remember { Animatable(1f) }
+    var frameGeneration by remember { mutableLongStateOf(0L) }
+    val viewport = remember { TimetableExitViewport() }
+    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
+    val exitCaptureEnabled = canRecord && displayPreference.mode != null
+    val todoFrame = remember(
+        state.accountEpoch, state.accountBlocked, canRecord, todoSlot,
+        viewportSize, displayPreference.mode != null, frameGeneration,
+    ) { TimetableExitFrame() }
+    val agendaFrame = remember(
+        state.accountEpoch, state.accountBlocked, canRecord, personalAgenda,
+        viewportSize, displayPreference.mode != null, frameGeneration,
+    ) { TimetableExitFrame() }
+    val todoLayer = if (exitCaptureEnabled && todoSlot != null) {
+        key(
+            state.accountEpoch, state.accountBlocked, todoSlot,
+            viewportSize, frameGeneration,
+        ) { rememberGraphicsLayer() }
+    } else null
+    val agendaLayer = if (exitCaptureEnabled && personalAgenda != null) {
+        key(
+            state.accountEpoch, state.accountBlocked, personalAgenda,
+            viewportSize, frameGeneration,
+        ) { rememberGraphicsLayer() }
+    } else null
+    LaunchedEffect(
+        coursesOnly, canRecord, state.accountEpoch, state.accountBlocked, todoSlot, personalAgenda,
+        viewportSize, displayPreference.mode != null, reducedMotion,
+    ) {
+        if (!coursesOnly || !exitCaptureEnabled) {
+            exitAlpha.snapTo(1f)
+        } else {
+            exitAlpha.snapTo(1f)
+            if (reducedMotion) CampusMotion.animateReducedAlphaTo(exitAlpha, 0f)
+            else exitAlpha.animateTo(
+                0f,
+                tween((displayTabInput.durationMillis * 0.3f).toInt(), easing = LinearEasing),
+            )
+            frameGeneration++
+        }
+    }
 
+    CompositionLocalProvider(LocalTimetableSheetCapture provides { capturedOrigin = it }) {
     Scaffold(
         containerColor = com.upcpocket.app.ui.theme.appScaffoldContainerColor(),
         contentWindowInsets = WindowInsets.safeDrawing.only(
@@ -381,145 +557,210 @@ internal fun TimetableScreen(
             )
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(scrollState)
-                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp + dockClearance),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (hasLocalAgendaContent && displayPreference.mode != null &&
-                onDisplayModeChange != null
-            ) {
-                CampusSegmentedTabs(
-                    tabs = TimetableDisplayMode.entries.map { it.label },
-                    selectedIndex = if (coursesOnly) {
-                        TimetableDisplayMode.COURSES_ONLY.ordinal
-                    } else {
-                        TimetableDisplayMode.ALL.ordinal
-                    },
-                    onSelect = { index ->
-                        TimetableDisplayMode.entries.getOrNull(index)
-                            ?.let(onDisplayModeChange)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("timetable_display_mode"),
-                )
-            }
-            ReorderableModuleColumn(
-                items = visibleModules,
-                key = ::timetableModuleKey,
-                scrollState = scrollState,
-                spacing = 8.dp,
-                // 仅看课程时只有周课表一项，不需要拖动，也不写回排序。
-                enabled = moduleLayout.reorderEnabled && !coursesOnly,
-                itemLabel = ::timetableModuleLabel,
-                itemTestTag = ::timetableModuleTestTag,
-                itemGrouped = { module ->
-                    module == TimetableModuleId.TIMETABLE && timetableIsGrouped
-                },
-                onReorderFinished = onReorderFinished,
-            ) { module, _ ->
-                when (module) {
-                    TimetableModuleId.TODO_SCHEDULE -> {
-                        visibleTodoSlot?.invoke()
-                    }
-                    TimetableModuleId.TIMETABLE -> {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            // 个人日程只读本机，不依赖学校账号、登录或周查询；在
-                            // 「全部」下提供日期入口与新增/编辑，「仅看课程」时隐藏。
-                            if (visiblePersonalAgenda != null && agendaDayState != null) {
-                                TimetablePersonalAgendaCard(
-                                    state = agendaDayState,
-                                    selectedDate = agendaDate,
-                                    // 只有查看上海实际今天时才标「进行中/已结束」。
-                                    nowMinute = agendaNowMillis?.let {
-                                        agendaMinuteForDate(it, agendaDate)
-                                    },
-                                    showShanghaiTime = timetableAgendaNeedsShanghaiNote(),
-                                    onSelectDate = { agendaEpochDay = it.toEpochDay() },
-                                    onCreate = visiblePersonalAgenda::openCreate,
-                                    onEdit = visiblePersonalAgenda::openEdit,
-                                )
+        Box(
+            modifier = Modifier.fillMaxSize().padding(padding)
+                .onGloballyPositioned {
+                    viewport.coordinates = it
+                    viewportSize = it.size
+                }
+                .drawWithContent {
+                    drawContent()
+                    if (coursesOnly && displayPreference.mode == TimetableDisplayMode.COURSES_ONLY && canRecord) {
+                        clipRect {
+                            todoLayer?.let { layer ->
+                                drawTimetableExitFrame(todoFrame, layer, viewportSize, scrollState.value, exitAlpha.value)
                             }
-                            when {
-                                state.accountBlocked -> {
-                                    AccountBlockedCard(
-                                        message = state.message ?: "学校账号暂不可用。",
-                                        onOpenAccountSettings = onOpenAccountSettings,
+                            agendaLayer?.let { layer ->
+                                drawTimetableExitFrame(agendaFrame, layer, viewportSize, scrollState.value, exitAlpha.value)
+                            }
+                        }
+                    }
+                },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp + dockClearance),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (hasLocalAgendaContent && displayPreference.mode != null &&
+                    onDisplayModeChange != null
+                ) {
+                    CampusSegmentedTabs(
+                        input = displayTabInput,
+                        tabs = TimetableDisplayMode.entries.map { it.label },
+                        selectedIndex = if (coursesOnly) {
+                            TimetableDisplayMode.COURSES_ONLY.ordinal
+                        } else {
+                            TimetableDisplayMode.ALL.ordinal
+                        },
+                        onSelect = { index ->
+                            TimetableDisplayMode.entries.getOrNull(index)
+                                ?.let(onDisplayModeChange)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("timetable_display_mode"),
+                    )
+                }
+                val columnBody: @Composable (androidx.compose.ui.layout.LookaheadScope?) -> Unit = { moduleLookahead ->
+                ReorderableModuleColumn(
+                    items = visibleModules,
+                    key = ::timetableModuleKey,
+                    scrollState = scrollState,
+                    spacing = 8.dp,
+                    // 仅看课程时只有周课表一项，不需要拖动，也不写回排序。
+                    enabled = moduleLayout.reorderEnabled && !coursesOnly,
+                    itemLabel = ::timetableModuleLabel,
+                    itemTestTag = ::timetableModuleTestTag,
+                    itemGrouped = { module ->
+                        module == TimetableModuleId.TIMETABLE && timetableIsGrouped
+                    },
+                    onReorderFinished = onReorderFinished,
+                ) { module, _ ->
+                    when (module) {
+                        TimetableModuleId.TODO_SCHEDULE -> {
+                            visibleTodoSlot?.let { slot ->
+                                Box(
+                                    (if (todoLayer != null) Modifier.timetableExitCapture(
+                                        todoFrame, todoLayer, viewport, viewportSize, scrollState, canRecord,
+                                    ) else Modifier).campusTabPane(displayPaneMotion),
+                                ) {
+                                    slot()
+                                }
+                            }
+                        }
+                        TimetableModuleId.PERSONAL_AGENDA -> {
+                            // 个人日程只读本机，独立于下方周课表模块，不依赖学校账号、登录或周查询；
+                            // 在「全部」下提供日期入口与新增/编辑，「仅看课程」时隐藏。
+                            if (visiblePersonalAgenda != null && agendaDayState != null) {
+                                Box(
+                                    (if (agendaLayer != null) Modifier.timetableExitCapture(
+                                        agendaFrame, agendaLayer, viewport, viewportSize, scrollState, canRecord,
+                                    ) else Modifier).campusTabPane(displayPaneMotion),
+                                ) {
+                                    TimetablePersonalAgendaCard(
+                                        state = agendaDayState,
+                                        selectedDate = agendaDate,
+                                        // 只有查看上海实际今天时才标「进行中/已结束」。
+                                        nowMinute = agendaNowMillis?.let {
+                                            agendaMinuteForDate(it, agendaDate)
+                                        },
+                                        showShanghaiTime = timetableAgendaNeedsShanghaiNote(),
+                                        onSelectDate = { agendaEpochDay = it.toEpochDay() },
+                                        onCreate = { visiblePersonalAgenda.openCreate(it, capturedOrigin) },
+                                        onEdit = { visiblePersonalAgenda.openEdit(it, capturedOrigin) },
                                     )
                                 }
-                                !state.accountSavedUnverified -> {
-                                    FirstRunCard(
-                                        isLoading = state.connection == TimetableConnection.LOADING,
-                                        onOpenAccountSettings = onOpenAccountSettings,
-                                    )
-                                }
-                                else -> {
-                                    if (state.connection != TimetableConnection.CONNECTED ||
-                                        state.message != null ||
-                                        (!state.isBusy && state.terms.isEmpty())
-                                    ) {
-                                        ConnectionBanner(
-                                            state = state,
-                                            onRetry = viewModel::refresh,
+                            }
+                        }
+                        TimetableModuleId.TIMETABLE -> {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().then(
+                                    if (reducedMotion || moduleLookahead == null) Modifier else Modifier.animateBounds(
+                                        lookaheadScope = moduleLookahead,
+                                        boundsTransform = BoundsTransform { initial, target ->
+                                            if (initial.size != target.size) snap() else tween(
+                                                300, easing = CubicBezierEasing(0.77f, 0f, 0.175f, 1f),
+                                            )
+                                        },
+                                    ),
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                when {
+                                    state.accountBlocked -> {
+                                        AccountBlockedCard(
+                                            message = state.message ?: "学校账号暂不可用。",
                                             onOpenAccountSettings = onOpenAccountSettings,
-                                            onOpenLogin = ::beginWebLogin,
-                                            onOpenWebLogin = ::beginWebLogin,
                                         )
                                     }
-
-                                    if (state.terms.isEmpty()) {
-                                        if (state.isBusy) {
-                                            ReadingCard()
-                                        } else {
-                                            NoTermsCard()
+                                    !state.accountSavedUnverified -> {
+                                        FirstRunCard(
+                                            isLoading = state.connection == TimetableConnection.LOADING,
+                                            onOpenAccountSettings = onOpenAccountSettings,
+                                        )
+                                    }
+                                    else -> {
+                                        val showConnectionBanner = state.message != null ||
+                                            (!state.isBusy && state.terms.isEmpty() && state.connection != TimetableConnection.IDLE) ||
+                                            (state.connection != TimetableConnection.CONNECTED &&
+                                                state.connection != TimetableConnection.DEGRADED_CACHE &&
+                                                !(state.connection == TimetableConnection.IDLE && !state.isBusy && state.terms.isEmpty()))
+                                        if (showConnectionBanner) {
+                                            ConnectionBanner(
+                                                state = state,
+                                                onRetry = viewModel::refresh,
+                                                onOpenAccountSettings = onOpenAccountSettings,
+                                                onOpenLogin = ::beginWebLogin,
+                                                onOpenWebLogin = ::beginWebLogin,
+                                            )
                                         }
-                                    } else {
-                                        // 页面以学期/周选择和周网格为主；今日课程由插件贡献到首页。
-                                        TermAndWeekHeader(
-                                            state = state,
-                                            onSelectTerm = viewModel::selectTerm,
-                                            onSelectWeek = viewModel::selectWeek,
-                                        )
-                                        WeekPanel(
-                                            state,
-                                            onCourseClick = {
-                                                detail = it.selection(state.accountEpoch)
-                                            },
-                                            daysWithAgenda = daysWithAgenda,
-                                            onAgendaDateClick = visiblePersonalAgenda?.let { agenda ->
-                                                { date ->
-                                                    agendaEpochDay = date.toEpochDay()
-                                                    agendaSheetEpochDay = date.toEpochDay()
-                                                }
-                                            },
-                                        )
+
+                                        if (state.terms.isEmpty()) {
+                                            if (state.isBusy) {
+                                                ReadingCard()
+                                            } else {
+                                                NoTermsCard(onSyncNow = viewModel::refresh)
+                                            }
+                                        } else {
+                                            // 页面以学期/周选择和周网格为主；今日课程由插件贡献到首页。
+                                            TermAndWeekHeader(
+                                                state = state,
+                                                onSelectTerm = viewModel::selectTerm,
+                                                onSelectWeek = viewModel::selectWeek,
+                                            )
+                                            WeekPanel(
+                                                state,
+                                                onCourseClick = {
+                                                    detailOrigin = capturedOrigin
+                                                    detail = it.selection(state.accountEpoch)
+                                                },
+                                                onFetchWeek = viewModel::fetchSelectedWeek,
+                                                daysWithAgenda = daysWithAgenda,
+                                                onAgendaDateClick = visiblePersonalAgenda?.let { agenda ->
+                                                    { date ->
+                                                        agendaEpochDay = date.toEpochDay()
+                                                        agendaSheetOrigin = capturedOrigin
+                                                        agendaSheetHandedOff = false
+                                                        agendaSheetEpochDay = date.toEpochDay()
+                                                    }
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
+                }
+                if (!reducedMotion && displayPreference.mode != null) {
+                    LookaheadScope { columnBody(this) }
+                } else {
+                    columnBody(null)
+                }
+                Spacer(Modifier.height(2.dp))
             }
-            Spacer(Modifier.height(2.dp))
         }
     }
 
-    visibleDetail?.let { meeting ->
-        CourseDetailBottomSheet(
-            meeting = meeting,
-            onDismiss = { detail = null },
-            onOpenCampusLocation = onOpenCampusLocation,
-        )
+    key(state.accountEpoch, state.selectedYear, state.selectedTerm, state.selectedWeek, state.weekState, state.weekFetchedAtEpochMillis, state.meetings) {
+        if (state.accountSavedUnverified && !state.accountBlocked && (detail == null || visibleDetail != null)) {
+            CampusRetainedSheet(visibleDetail, detailOrigin) { meeting, visible ->
+                CourseDetailBottomSheet(
+                    meeting = meeting,
+                    visible = visible,
+                    onDismiss = { detail = null },
+                    onOpenCampusLocation = onOpenCampusLocation,
+                )
+            }
+        }
     }
-    if (infoVisible) {
+    run {
         TimetableInfoDialog(
+            visible = infoVisible,
             onDismiss = { infoVisible = false },
             onOpenWebLogin = {
                 infoVisible = false
@@ -551,25 +792,34 @@ internal fun TimetableScreen(
             },
         )
     }
-    if (visiblePersonalAgenda != null && agendaSheetDate != null &&
-        agendaSheetState != null
-    ) {
-        TimetableAgendaDaySheet(
-            state = agendaSheetState,
-            date = agendaSheetDate,
-            // 弹窗可能停留在昨天或明天，只有实际今天才显示进行状态。
-            nowMinute = agendaNowMillis?.let { agendaMinuteForDate(it, agendaSheetDate) },
-            showShanghaiTime = timetableAgendaNeedsShanghaiNote(),
-            onEdit = { id ->
-                agendaSheetEpochDay = null
-                visiblePersonalAgenda.openEdit(id)
-            },
-            onCreate = { date ->
-                agendaSheetEpochDay = null
-                visiblePersonalAgenda.openCreate(date)
-            },
-            onDismiss = { agendaSheetEpochDay = null },
-        )
+    if (visiblePersonalAgenda != null && !agendaSheetHandedOff) {
+        CampusRetainedSheet(
+            if (agendaSheetDate != null && agendaSheetState != null) agendaSheetDate to agendaSheetState else null,
+            agendaSheetOrigin,
+        ) { sheet, visible ->
+            val (date, sheetState) = sheet
+            TimetableAgendaDaySheet(
+                state = sheetState,
+                date = date,
+                visible = visible,
+                nowMinute = agendaNowMillis?.let { agendaMinuteForDate(it, date) },
+                showShanghaiTime = timetableAgendaNeedsShanghaiNote(),
+                onEdit = { id ->
+                    val origin = capturedOrigin?.withReturnTo(agendaSheetOrigin)
+                    agendaSheetHandedOff = true
+                    agendaSheetEpochDay = null
+                    visiblePersonalAgenda.openEdit(id, origin)
+                },
+                onCreate = { selectedDate ->
+                    val origin = capturedOrigin?.withReturnTo(agendaSheetOrigin)
+                    agendaSheetHandedOff = true
+                    agendaSheetEpochDay = null
+                    visiblePersonalAgenda.openCreate(selectedDate, origin)
+                },
+                onDismiss = { agendaSheetEpochDay = null },
+            )
+        }
+    }
     }
 }
 
@@ -582,29 +832,153 @@ internal fun TimetableHomeSection(
     onOpenCampusLocation: ((String) -> Unit)? = null,
 ) {
     val state by service.todayState.collectAsStateWithLifecycle()
-    TimetableHomeActiveEffect(service = service, accountEpoch = state.accountEpoch)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycle = lifecycleOwner.lifecycle
+    val pageActive = LocalPluginPageActive.current
+    var lifecycleResumed by remember(lifecycle) {
+        mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, _ ->
+            lifecycleResumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val active = pageActive && lifecycleResumed
     var detail by remember { mutableStateOf<TimetableMeetingSelection?>(null) }
+    var capturedOrigin by remember { mutableStateOf<CampusSheetOrigin?>(null) }
+    var detailOrigin by remember { mutableStateOf<CampusSheetOrigin?>(null) }
     var actualToday by remember { mutableStateOf(LocalDate.now(TIMETABLE_ZONE)) }
+    var anchorDateIso by rememberSaveable {
+        mutableStateOf(LocalDate.now(TIMETABLE_ZONE).toString())
+    }
+    var selectedDateIso by rememberSaveable { mutableStateOf(anchorDateIso) }
+    var homeWeek by remember { mutableStateOf(service.homeWeekSnapshot.value) }
+    var isCacheRefreshing by remember { mutableStateOf(false) }
+    var cacheRefreshSequence by remember { mutableIntStateOf(0) }
+    var manualRefreshTrigger by remember { mutableIntStateOf(0) }
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val cacheRevision by service.homeWeekCacheRevision.collectAsStateWithLifecycle(
+        minActiveState = Lifecycle.State.RESUMED,
+    )
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            val now = ZonedDateTime.now(TIMETABLE_ZONE)
-            val nextDate = now.toLocalDate().plusDays(1).atStartOfDay(TIMETABLE_ZONE)
-            delay(Duration.between(now, nextDate).toMillis().coerceAtLeast(1L))
-            actualToday = LocalDate.now(TIMETABLE_ZONE)
+    fun updateActualToday(date: LocalDate) {
+        val previousAnchor = runCatching { LocalDate.parse(anchorDateIso) }
+            .getOrDefault(actualToday)
+        val selection = runCatching { LocalDate.parse(selectedDateIso) }.getOrNull()
+        if (date == actualToday && date == previousAnchor) return
+        actualToday = date
+        if (selection == previousAnchor || selection !in timetableHomeWeekDates(date)) {
+            selectedDateIso = date.toString()
+        }
+        anchorDateIso = date.toString()
+    }
+
+    LaunchedEffect(active, lifecycle) {
+        if (!active) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            updateActualToday(LocalDate.now(TIMETABLE_ZONE))
+            while (true) {
+                val now = ZonedDateTime.now(TIMETABLE_ZONE)
+                updateActualToday(now.toLocalDate())
+                val nextDate = now.toLocalDate().plusDays(1).atStartOfDay(TIMETABLE_ZONE)
+                delay(Duration.between(now, nextDate).toMillis().coerceAtLeast(1L))
+            }
         }
     }
 
+    val weekDates = remember(actualToday) { timetableHomeWeekDates(actualToday) }
+    val agendaWindow = remember(weekDates) { timetableAgendaWeekWindow(weekDates) }
+    val selectedDate = runCatching { LocalDate.parse(selectedDateIso) }
+        .getOrNull()
+        ?.takeIf { it in weekDates }
+        ?: actualToday
+    LaunchedEffect(
+        active,
+        lifecycle,
+        actualToday,
+        state.accountEpoch,
+        state.accountBlocked,
+        state.accountSavedUnverified,
+        manualRefreshTrigger,
+    ) {
+        if (!active) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            service.homeWeekCacheRevision.collectLatest {
+                val hasRetainedCache = homeWeek?.let { snapshot ->
+                    canRetainHomeWeekSnapshotDuringRefresh(
+                        snapshot = snapshot,
+                        anchorDate = actualToday,
+                        accountEpoch = state.accountEpoch,
+                        accountSavedUnverified = state.accountSavedUnverified,
+                        accountBlocked = state.accountBlocked,
+                        accountState = state.todayState,
+                    )
+                } == true
+                isCacheRefreshing = true
+                if (hasRetainedCache) {
+                    cacheRefreshSequence += 1
+                }
+                try {
+                    homeWeek = service.readHomeWeekCache(actualToday)
+                } finally {
+                    isCacheRefreshing = false
+                }
+            }
+        }
+    }
+    LaunchedEffect(active, lifecycle, selectedDate, actualToday) {
+        if (!active || selectedDate != actualToday) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                nowMillis = System.currentTimeMillis()
+                delay(30_000)
+            }
+        }
+    }
+
+    var agendaActivated by remember { mutableStateOf(active) }
+    LaunchedEffect(active) {
+        if (active) agendaActivated = true
+    }
     val personalAgenda = LocalTimetablePersonalAgenda.current
-    val agendaState = if (personalAgenda != null) {
-        personalAgenda.windowState(timetableAgendaDayWindow(actualToday))
+    val hasCachedAgenda = remember(personalAgenda, agendaWindow) {
+        personalAgenda != null && agendaWindow != null &&
+            personalAgenda.cachedWindowState(agendaWindow) != null
+    }
+    // 预加载隐藏页在首次激活前不订阅本机日程；激活后保留窗口订阅，从设置等
+    // 二级页返回时若已有同窗口已就绪快照则立即挂载，避免退场过渡结束后先闪出
+    // “正在读取本机日程…”再弹回导致整卡抽搐。
+    val agendaState = if (personalAgenda != null && agendaWindow != null &&
+        (active || agendaActivated || hasCachedAgenda)
+    ) {
+        personalAgenda.windowState(agendaWindow)
     } else {
         null
     }
+    val currentHomeWeek = homeWeek?.takeIf { snapshot ->
+        isHomeWeekSnapshotUsable(
+            snapshot = snapshot,
+            anchorDate = actualToday,
+            accountEpoch = state.accountEpoch,
+            cacheRevision = cacheRevision,
+            accountState = state.todayState,
+            isCurrentAccountSnapshot = service::isHomeWeekSnapshotCurrent,
+        ) || canRetainHomeWeekSnapshotDuringRefresh(
+            snapshot = snapshot,
+            anchorDate = actualToday,
+            accountEpoch = state.accountEpoch,
+            accountSavedUnverified = state.accountSavedUnverified,
+            accountBlocked = state.accountBlocked,
+            accountState = state.todayState,
+        )
+    }
+    val selectedDay = currentHomeWeek?.day(selectedDate)
     val visibleDetail = if (state.accountSavedUnverified && !state.accountBlocked &&
-        state.today == actualToday
+        currentHomeWeek != null && selectedDay != null
     ) {
-        resolveMeetingSelection(detail, state.accountEpoch, state.todayMeetings)
+        resolveMeetingSelection(detail, currentHomeWeek.accountEpoch, selectedDay.meetings)
     } else {
         null
     }
@@ -612,39 +986,868 @@ internal fun TimetableHomeSection(
         state.accountEpoch,
         state.accountBlocked,
         state.accountSavedUnverified,
-        state.today,
         actualToday,
-        state.todayMeetings,
+        selectedDate,
+        currentHomeWeek,
     ) {
-        if (state.accountBlocked || !state.accountSavedUnverified ||
-            state.today != actualToday ||
+        if (state.accountBlocked || !state.accountSavedUnverified || currentHomeWeek == null ||
             (detail != null && visibleDetail == null)
         ) {
             detail = null
         }
     }
 
-    TodayPanel(
-        state = state,
-        showDate = false,
-        onCourseClick = { detail = it.selection(state.accountEpoch) },
+    CompositionLocalProvider(LocalTimetableSheetCapture provides { capturedOrigin = it }) {
+    TimetableHomeWeekPanel(
+        snapshot = currentHomeWeek,
+        anchorDate = actualToday,
+        selectedDate = selectedDate,
+        agenda = agendaState,
+        liveNowMinute = if (selectedDate == actualToday) agendaMinuteOfDay(nowMillis) else null,
+        isCacheRefreshing = isCacheRefreshing,
+        cacheRefreshSequence = cacheRefreshSequence,
+        onRefreshCache = { manualRefreshTrigger += 1 },
+        onDateSelected = { selectedDateIso = it.toString() },
         onOpenTimetable = onOpenTimetable,
         onOpenAccountSettings = onOpenAccountSettings,
-        agenda = agendaState,
-        onAgendaClick = personalAgenda?.let { agenda ->
-            { id -> agenda.openEdit(id) }
+        onCourseClick = { meeting ->
+            detailOrigin = capturedOrigin
+            detail = currentHomeWeek?.accountEpoch?.let(meeting::selection)
         },
+        onAgendaClick = personalAgenda?.let { agenda -> { id -> agenda.openEdit(id, capturedOrigin) } },
         onAgendaCreate = personalAgenda?.let { agenda ->
-            { agenda.openCreate(actualToday) }
+            { agenda.openCreate(selectedDate, capturedOrigin) }
         },
     )
-    visibleDetail?.let { meeting ->
-        CourseDetailBottomSheet(
-            meeting = meeting,
-            onDismiss = { detail = null },
-            onOpenCampusLocation = onOpenCampusLocation,
+    key(state.accountEpoch, selectedDate, cacheRevision) {
+        if (state.accountSavedUnverified && !state.accountBlocked && currentHomeWeek != null && (detail == null || visibleDetail != null)) {
+            CampusRetainedSheet(visibleDetail, detailOrigin) { meeting, visible ->
+                CourseDetailBottomSheet(
+                    meeting = meeting,
+                    visible = visible,
+                    onDismiss = { detail = null },
+                    onOpenCampusLocation = onOpenCampusLocation,
+                )
+            }
+        }
+    }
+    }
+}
+
+@Composable
+internal fun TimetableHomeWeekPanel(
+    snapshot: TimetableHomeWeekSnapshot?,
+    anchorDate: LocalDate,
+    selectedDate: LocalDate,
+    agenda: TimetableAgendaState?,
+    liveNowMinute: Int?,
+    isCacheRefreshing: Boolean = false,
+    cacheRefreshSequence: Int = 0,
+    onRefreshCache: (() -> Unit)? = null,
+    onDateSelected: (LocalDate) -> Unit,
+    onOpenTimetable: () -> Unit,
+    onOpenAccountSettings: () -> Unit,
+    onCourseClick: (TimetableMeeting) -> Unit,
+    onAgendaClick: ((String) -> Unit)?,
+    onAgendaCreate: (() -> Unit)?,
+) {
+    val dates = remember(anchorDate) { timetableHomeWeekDates(anchorDate) }
+    val selected = selectedDate.takeIf { it in dates } ?: anchorDate
+    val currentWeek = snapshot?.takeIf { it.anchorDate == anchorDate }
+    val agendaEntries = (agenda as? TimetableAgendaState.Ready)?.entries
+    val statusToday = selected == anchorDate
+    val addSource = rememberCampusSheetSource()
+    val capture = LocalTimetableSheetCapture.current
+
+    GlassCard(Modifier.fillMaxWidth().testTag("home_timetable_week_card")) {
+        Column(
+            Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    agendaDateLabel(selected),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!statusToday) {
+                    com.upcpocket.app.ui.components.CampusTextButton(
+                        onClick = { onDateSelected(anchorDate) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("home_timetable_today"),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    ) { Text("回今天") }
+                }
+                if (onAgendaCreate != null) {
+                    IconButton(
+                        onClick = { capture(addSource.capture()); onAgendaCreate() },
+                        modifier = Modifier.campusSheetSource(addSource).size(48.dp).testTag("home_timetable_agenda_add"),
+                    ) { Icon(Icons.Outlined.Add, contentDescription = "新增日程") }
+                }
+                IconButton(
+                    onClick = onOpenTimetable,
+                    modifier = Modifier.size(48.dp).testTag("home_timetable_open"),
+                ) { Icon(Icons.Outlined.CalendarMonth, contentDescription = "打开完整课表") }
+            }
+
+            val reducedMotion = com.upcpocket.app.ui.components.rememberCampusReducedMotion()
+            val dateSpacing = 2.dp
+            val layoutDirection = LocalLayoutDirection.current
+            val selectedDateIndex = dates.indexOf(selected).coerceAtLeast(0)
+            val physicalIndicatorIndex = if (layoutDirection == LayoutDirection.Ltr) {
+                selectedDateIndex
+            } else {
+                dates.lastIndex - selectedDateIndex
+            }
+            val selectedIndicatorPosition = animateFloatAsState(
+                targetValue = physicalIndicatorIndex.toFloat(),
+                animationSpec = CampusMotion.snappySpring<Float>(),
+                label = "home week selected day",
+            )
+            val selectedIndicatorColor = MaterialTheme.colorScheme.primaryContainer
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .drawBehind {
+                        val spacingPx = dateSpacing.toPx()
+                        val cellWidth = (size.width - spacingPx * dates.lastIndex) / dates.size
+                        if (!reducedMotion && cellWidth > 0f) {
+                            val left = ((cellWidth + spacingPx) * selectedIndicatorPosition.value)
+                                .coerceIn(0f, (size.width - cellWidth).coerceAtLeast(0f))
+                            drawRoundRect(
+                                color = selectedIndicatorColor,
+                                topLeft = Offset(left, 0f),
+                                size = Size(cellWidth, size.height),
+                                cornerRadius = CornerRadius(14.dp.toPx()),
+                            )
+                        }
+                    },
+                horizontalArrangement = Arrangement.spacedBy(dateSpacing),
+            ) {
+                dates.forEach { date ->
+                    val selectedCell = date == selected
+                    val selectedAlpha = remember(date) { Animatable(if (selectedCell) 1f else 0f) }
+                    LaunchedEffect(selectedCell, reducedMotion) {
+                        if (reducedMotion) {
+                            CampusMotion.animateReducedAlphaTo(selectedAlpha, if (selectedCell) 1f else 0f)
+                        } else {
+                            selectedAlpha.snapTo(if (selectedCell) 1f else 0f)
+                        }
+                    }
+                    val hasMeeting = currentWeek?.day(date)?.status == TimetableHomeDayStatus.READY
+                    val hasAgenda = (agendaEntries?.any { timetableAgendaCoversDate(it, date) } == true)
+                    val hasMarker = hasMeeting || hasAgenda
+                    val markerColor = animateColorAsState(
+                        targetValue = when {
+                            !hasMarker -> Color.Transparent
+                            selectedCell -> MaterialTheme.colorScheme.onPrimaryContainer
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                        animationSpec = tween(
+                            durationMillis = CampusMotion.MICRO_MS,
+                            easing = CampusMotion.EaseOutStrong,
+                        ),
+                        label = "home week day marker",
+                    )
+                    val dayScale = animateFloatAsState(
+                        targetValue = if (selectedCell) 1f else 0.98f,
+                        animationSpec = tween(
+                            durationMillis = CampusMotion.MICRO_MS,
+                            easing = CampusMotion.EaseDrawer,
+                        ),
+                        label = "home week day scale",
+                    )
+                    Column(
+                        Modifier
+                            .graphicsLayer {
+                                scaleX = if (reducedMotion) 1f else dayScale.value
+                                scaleY = if (reducedMotion) 1f else dayScale.value
+                            }
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .drawBehind {
+                                if (reducedMotion && selectedAlpha.value > 0f) {
+                                    drawRoundRect(
+                                        color = selectedIndicatorColor.copy(alpha = selectedIndicatorColor.alpha * selectedAlpha.value),
+                                        cornerRadius = CornerRadius(14.dp.toPx()),
+                                    )
+                                }
+                            }
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(role = Role.Button) { onDateSelected(date) }
+                            .semantics {
+                                contentDescription = agendaDateLabel(date)
+                            }
+                            .testTag("home_timetable_date_$date")
+                            .padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            date.dayOfMonth.toString(),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (selectedCell) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = if (selectedCell) FontWeight.Bold else FontWeight.Medium,
+                        )
+                        Text(
+                            weekdayLabel(date.dayOfWeek.value).removePrefix("周"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selectedCell) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Box(
+                            Modifier
+                                .padding(top = 2.dp)
+                                .size(4.dp)
+                                .clip(CircleShape)
+                                .drawBehind {
+                                    drawCircle(
+                                        color = markerColor.value,
+                                        radius = size.minDimension / 2f,
+                                    )
+                                },
+                        )
+                    }
+                }
+            }
+
+            val dateSlide = with(LocalDensity.current) { 4.dp.roundToPx() }
+            // Reset the transition only when the anchor date or owning account changes so
+            // returning to Home and refreshing the cache never recreates the day timeline.
+            key(anchorDate, currentWeek?.accountEpoch) {
+                val dayContent: @Composable (LocalDate) -> Unit = { date ->
+                    HomeTimelineDay(
+                        day = currentWeek?.day(date),
+                        agenda = agenda,
+                        date = date,
+                        isToday = date == anchorDate,
+                        liveNowMinute = liveNowMinute,
+                        interactive = date == selected,
+                        isCacheRefreshing = isCacheRefreshing,
+                        cacheRefreshSequence = cacheRefreshSequence,
+                        onRefreshCache = onRefreshCache,
+                        onOpenTimetable = onOpenTimetable,
+                        onOpenAccountSettings = onOpenAccountSettings,
+                        onCourseClick = onCourseClick,
+                        onAgendaClick = onAgendaClick,
+                    )
+                }
+                if (com.upcpocket.app.ui.components.rememberCampusReducedMotion()) {
+                    com.upcpocket.app.ui.components.CampusReducedCrossfade(selected, content = dayContent)
+                } else {
+                    AnimatedContent(
+                        targetState = selected,
+                        transitionSpec = {
+                            fadeIn(tween(CampusMotion.MICRO_MS, easing = CampusMotion.EaseOutStrong)) +
+                                slideInVertically(
+                                    animationSpec = tween(CampusMotion.MICRO_MS, easing = CampusMotion.EaseOutStrong),
+                                    initialOffsetY = { dateSlide },
+                                ) togetherWith
+                                fadeOut(tween(CampusMotion.MICRO_MS, easing = CampusMotion.EaseOutStrong))
+                        },
+                        label = "home day schedule",
+                    ) { date -> dayContent(date) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeTimelineDay(
+    day: TimetableHomeDayState?,
+    agenda: TimetableAgendaState?,
+    date: LocalDate,
+    isToday: Boolean,
+    liveNowMinute: Int?,
+    interactive: Boolean,
+    isCacheRefreshing: Boolean,
+    cacheRefreshSequence: Int,
+    onRefreshCache: (() -> Unit)?,
+    onOpenTimetable: () -> Unit,
+    onOpenAccountSettings: () -> Unit,
+    onCourseClick: (TimetableMeeting) -> Unit,
+    onAgendaClick: ((String) -> Unit)?,
+) {
+    val agendaEntries = (agenda as? TimetableAgendaState.Ready)?.entries
+    val agendaSegments = agendaEntries?.let { projectTimetableAgendaDay(it, date) }
+    val statusSpec = homeWeekStatusSpec(
+        status = day?.status ?: TimetableHomeDayStatus.READING_CACHE,
+        onOpenTimetable = onOpenTimetable,
+        onOpenAccountSettings = onOpenAccountSettings,
+    )
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        statusSpec?.let { spec ->
+            HomeWeekStatus(spec, interactive)
+        }
+        if (day?.status == TimetableHomeDayStatus.READY ||
+            day?.status == TimetableHomeDayStatus.EMPTY
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    "课表缓存 · ${formatFetchedAt(requireNotNull(day.fetchedAtEpochMillis))}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("home_timetable_cache_time"),
+                )
+                HomeCacheRefreshIcon(
+                    isRefreshing = isCacheRefreshing,
+                    refreshSequence = cacheRefreshSequence,
+                    interactive = interactive,
+                    onClick = onRefreshCache,
+                )
+            }
+        }
+        if (agenda is TimetableAgendaState.Loading) {
+            Text(
+                "正在读取本机日程…",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("home_timetable_agenda_loading"),
+            )
+        } else if (agenda is TimetableAgendaState.Failed) {
+            Text(
+                "本机日程读取失败。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("home_timetable_agenda_failed"),
+            )
+        }
+
+        val timeline = buildHomeTimeline(day, agendaSegments.orEmpty())
+        if (timeline.isNotEmpty()) {
+            val timeStyle = MaterialTheme.typography.labelSmall
+            val textMeasurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val timeColumnWidth = remember(timeline, timeStyle, textMeasurer, density) {
+                val maxMeasuredPx = timeline.maxOfOrNull { item ->
+                    textMeasurer.measure(
+                        text = homeTimelineTimeLabel(item),
+                        style = timeStyle,
+                        maxLines = 1,
+                        softWrap = false,
+                    ).size.width
+                } ?: 0
+                with(density) {
+                    (maxMeasuredPx.toDp() + 1.dp).coerceAtLeast(28.dp)
+                }
+            }
+            Column(Modifier.fillMaxWidth()) {
+                timeline.forEachIndexed { index, item ->
+                    val isLast = index == timeline.lastIndex
+                    HomeTimelineRow(
+                        item = item,
+                        timeColumnWidth = timeColumnWidth,
+                        isToday = isToday,
+                        nowMinute = liveNowMinute,
+                        isFirst = index == 0,
+                        isLast = isLast,
+                        gapAfter = if (isLast) 0.dp else 8.dp,
+                        onCourseClick = onCourseClick,
+                        onAgendaClick = onAgendaClick,
+                        interactive = interactive,
+                    )
+                }
+            }
+        } else if (agendaEntries != null && day?.status in setOf(
+                TimetableHomeDayStatus.READY,
+                TimetableHomeDayStatus.EMPTY,
+            )
+        ) {
+            Text(
+                "当天没有安排。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("home_timetable_empty"),
+            )
+        } else if (agendaEntries != null && day?.status !in setOf(
+                TimetableHomeDayStatus.READY,
+                TimetableHomeDayStatus.EMPTY,
+            ) && agendaSegments.isNullOrEmpty()
+        ) {
+            Text(
+                "没有本机个人日程。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("home_timetable_personal_empty"),
+            )
+        } else if (agenda == null && day?.status == TimetableHomeDayStatus.EMPTY) {
+            Text(
+                "这一天没有排课。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("home_timetable_school_empty"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeCacheRefreshIcon(
+    isRefreshing: Boolean,
+    refreshSequence: Int,
+    interactive: Boolean,
+    onClick: (() -> Unit)?,
+) {
+    val reducedMotion = com.upcpocket.app.ui.components.rememberCampusReducedMotion()
+    val rotation = remember { Animatable(0f) }
+    val reducedAlpha = remember { Animatable(1f) }
+    val initialSequence = remember { refreshSequence }
+    val currentIsRefreshing by rememberUpdatedState(isRefreshing)
+
+    LaunchedEffect(refreshSequence, reducedMotion) {
+        if (refreshSequence <= initialSequence) {
+            rotation.snapTo(0f)
+            reducedAlpha.snapTo(1f)
+            return@LaunchedEffect
+        }
+        if (reducedMotion) {
+            rotation.snapTo(0f)
+            do {
+                CampusMotion.animateReducedAlphaTo(reducedAlpha, 0.45f)
+                CampusMotion.animateReducedAlphaTo(reducedAlpha, 1f)
+            } while (currentIsRefreshing)
+            reducedAlpha.snapTo(1f)
+            return@LaunchedEffect
+        }
+        reducedAlpha.snapTo(1f)
+        rotation.snapTo(0f)
+        if (currentIsRefreshing) {
+            while (currentIsRefreshing) {
+                rotation.animateTo(
+                    targetValue = rotation.value + 360f,
+                    animationSpec = tween(durationMillis = 600, easing = LinearEasing),
+                )
+            }
+        } else {
+            rotation.animateTo(
+                targetValue = 360f,
+                animationSpec = tween(durationMillis = 550, easing = CampusMotion.EaseOutStrong),
+            )
+        }
+        rotation.snapTo(0f)
+    }
+
+    val iconModifier = Modifier
+        .size(14.dp)
+        .graphicsLayer {
+            rotationZ = if (reducedMotion) 0f else rotation.value
+            alpha = if (reducedMotion) reducedAlpha.value else 1f
+        }
+    if (onClick != null) {
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(
+                    enabled = interactive && !isRefreshing,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+                .padding(2.dp)
+                .testTag("home_timetable_cache_refresh"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Refresh,
+                contentDescription = "刷新课表缓存",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = iconModifier,
+            )
+        }
+    } else {
+        Icon(
+            imageVector = Icons.Outlined.Refresh,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = iconModifier.testTag("home_timetable_cache_refresh"),
         )
     }
+}
+
+@Composable
+private fun HomeWeekStatus(spec: TodayStatusSpec, interactive: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().testTag("home_timetable_status"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            spec.text,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (spec.actionLabel != null && spec.action != null) {
+            com.upcpocket.app.ui.components.CampusTextButton(
+                onClick = spec.action,
+                enabled = interactive,
+                modifier = Modifier.heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            ) { Text(spec.actionLabel) }
+        }
+    }
+}
+
+private fun homeWeekStatusSpec(
+    status: TimetableHomeDayStatus,
+    onOpenTimetable: () -> Unit,
+    onOpenAccountSettings: () -> Unit,
+): TodayStatusSpec? = when (status) {
+    TimetableHomeDayStatus.ACCOUNT_RESTORING -> TodayStatusSpec("正在恢复学校账号。")
+    TimetableHomeDayStatus.ACCOUNT_REQUIRED -> TodayStatusSpec(
+        text = "请先保存学校账号。",
+        actionLabel = "学校账号",
+        action = onOpenAccountSettings,
+    )
+    TimetableHomeDayStatus.ACCOUNT_BLOCKED -> TodayStatusSpec(
+        text = "学校账号正在切换或清理。",
+        actionLabel = "学校账号",
+        action = onOpenAccountSettings,
+    )
+    TimetableHomeDayStatus.READING_CACHE -> TodayStatusSpec("正在读取本机课表…")
+    TimetableHomeDayStatus.NOT_SYNCED -> TodayStatusSpec(
+        text = "这一天的课表尚未同步。",
+        actionLabel = "去课表",
+        action = onOpenTimetable,
+    )
+    TimetableHomeDayStatus.OUTSIDE_TERM -> TodayStatusSpec(
+        text = "这一天不在已缓存学期内。",
+        actionLabel = "查看课表",
+        action = onOpenTimetable,
+    )
+    TimetableHomeDayStatus.READ_ERROR -> TodayStatusSpec(
+        text = "本机课表读取失败。",
+        actionLabel = "去课表",
+        action = onOpenTimetable,
+    )
+    TimetableHomeDayStatus.READY,
+    TimetableHomeDayStatus.EMPTY,
+    -> null
+}
+
+private sealed interface HomeTimelineItem {
+    val sortMinute: Int
+    val sortKey: String
+
+    data class Course(
+        val meeting: TimetableMeeting,
+        val range: TimetableClockRange?,
+        val colorSlot: Int?,
+        val order: Int,
+    ) : HomeTimelineItem {
+        override val sortMinute: Int
+            get() = range?.startMinute ?: (24 * 60 + meeting.startPeriod)
+        override val sortKey: String get() = "课程 ${meeting.courseName} ${meeting.instanceId} $order"
+    }
+
+    data class Schedule(val segment: TimetableAgendaSegment) : HomeTimelineItem {
+        override val sortMinute: Int get() = segment.startMinute
+        override val sortKey: String get() = "日程 ${segment.entry.title} ${segment.entry.id}"
+    }
+}
+
+private fun buildHomeTimeline(
+    day: TimetableHomeDayState?,
+    agendaSegments: List<TimetableAgendaSegment>,
+): List<HomeTimelineItem> {
+    val courses = if (day?.status == TimetableHomeDayStatus.READY) {
+        day.meetings.mapIndexed { index, meeting ->
+            HomeTimelineItem.Course(
+                meeting = meeting,
+                range = UpcTimetableSchedule.range(meeting),
+                colorSlot = day.courseColorSlots[courseColorKey(meeting)],
+                order = index,
+            )
+        }
+    } else {
+        emptyList()
+    }
+    return (courses + agendaSegments.map(HomeTimelineItem::Schedule))
+        .sortedWith(compareBy({ it.sortMinute }, { it.sortKey }))
+}
+
+private fun homeTimelineTimeLabel(item: HomeTimelineItem): String = when (item) {
+    is HomeTimelineItem.Course -> {
+        val range = item.range
+        when {
+            range != null -> range.startLabel
+            item.meeting.startPeriod == item.meeting.endPeriod -> "${item.meeting.startPeriod}节"
+            else -> "${item.meeting.startPeriod}–${item.meeting.endPeriod}节"
+        }
+    }
+    is HomeTimelineItem.Schedule -> item.segment.startMinute.let(UpcTimetableSchedule::format)
+}
+
+@Composable
+private fun HomeTimelineRow(
+    item: HomeTimelineItem,
+    timeColumnWidth: Dp,
+    isToday: Boolean,
+    nowMinute: Int?,
+    isFirst: Boolean,
+    isLast: Boolean,
+    gapAfter: Dp,
+    onCourseClick: (TimetableMeeting) -> Unit,
+    onAgendaClick: ((String) -> Unit)?,
+    interactive: Boolean,
+) {
+    val course = item as? HomeTimelineItem.Course
+    val segment = (item as? HomeTimelineItem.Schedule)?.segment
+    val range = course?.range
+    val trackColor = MaterialTheme.colorScheme.outlineVariant
+    val dotColor = course?.let { courseTone(it.meeting, it.colorSlot).container }
+        ?: MaterialTheme.colorScheme.primary
+    val current = if (isToday && nowMinute != null) {
+        when {
+            range != null -> nowMinute in range.startMinute until range.endMinute
+            segment != null -> nowMinute in segment.startMinute until segment.endMinute
+            else -> false
+        }
+    } else {
+        false
+    }
+    val ended = isToday && nowMinute != null && when {
+        range != null -> range.endMinute <= nowMinute
+        segment != null -> segment.endMinute <= nowMinute
+        else -> false
+    }
+    val timeLabel = homeTimelineTimeLabel(item)
+    val title = course?.meeting?.courseName ?: segment?.entry?.title.orEmpty()
+    val details = if (course != null) {
+        listOfNotNull(
+            course.meeting.location?.takeIf(String::isNotBlank),
+            range?.label ?: "时间待确认",
+            course.meeting.teacher?.takeIf(String::isNotBlank),
+            if (range == null) periodLabel(course.meeting) else null,
+        ).joinToString(" · ")
+    } else {
+        listOfNotNull(
+            segment?.entry?.location?.takeIf(String::isNotBlank),
+            segment?.let(::timetableAgendaSegmentTimeLabel),
+        ).joinToString(" · ")
+    }
+    val liveStatus = when {
+        current && course != null -> "上课中"
+        current && segment != null -> "进行中"
+        ended -> "已结束"
+        else -> null
+    }
+    val click: () -> Unit = when {
+        course != null -> ({ onCourseClick(course.meeting) })
+        segment != null -> ({ onAgendaClick?.invoke(segment.entry.id) })
+        else -> ({})
+    }
+
+    val source = rememberCampusSheetSource(cornerRadius = 14.dp, title = title)
+    val capture = LocalTimetableSheetCapture.current
+    val timelineKey = course?.meeting?.instanceId ?: requireNotNull(segment).entry.id
+    val timeTag = "home_timetable_timeline_time_$timelineKey"
+    val nodeTag = "home_timetable_timeline_node_$timelineKey"
+    val incomingTag = "home_timetable_timeline_track_in_$timelineKey"
+    val outgoingTag = "home_timetable_timeline_track_out_$timelineKey"
+
+    Layout(
+        content = {
+            Text(
+                timeLabel,
+                modifier = Modifier.testTag(timeTag),
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                softWrap = false,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (!isFirst) {
+                TimelineTrackSegment(incomingTag, trackColor)
+            }
+            if (!isLast) {
+                TimelineTrackSegment(outgoingTag, trackColor)
+            }
+            Box(
+                Modifier
+                    .size(10.dp)
+                    .background(dotColor, CircleShape)
+                    .testTag(nodeTag),
+            )
+            Column(
+                Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .campusSheetSource(source)
+                    .clickable(enabled = interactive, role = Role.Button) { capture(source.capture()); click() }
+                    .testTag(
+                        if (course != null) {
+                            "home_timetable_course_${course.meeting.instanceId}"
+                        } else {
+                            "home_timetable_agenda_${segment?.entry?.id.orEmpty()}"
+                        },
+                    )
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(
+                        title,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("home_timetable_timeline_title_$timelineKey"),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    HomeTimelineTag(
+                        text = if (course != null) "课程" else "日程",
+                        tint = MaterialTheme.colorScheme.secondary,
+                    )
+                    if (liveStatus != null) {
+                        HomeTimelineTag(
+                            text = liveStatus,
+                            tint = if (liveStatus == "已结束") {
+                                MaterialTheme.colorScheme.outline
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                        )
+                    }
+                }
+                Text(
+                    details,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (current && course != null && range != null && nowMinute != null) {
+                    val duration = (range.endMinute - range.startMinute).coerceAtLeast(1)
+                    val elapsed = (nowMinute - range.startMinute).coerceIn(0, duration)
+                    val remaining = (duration - elapsed).coerceAtLeast(0)
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LinearProgressIndicator(
+                            progress = { elapsed.toFloat() / duration.toFloat() },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(999.dp)),
+                        )
+                        Text(
+                            "剩 $remaining 分钟",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_timetable_timeline_row_$timelineKey"),
+    ) { measurables, constraints ->
+        val preferredTimeWidth = timeColumnWidth.roundToPx()
+        val preferredTrackWidth = 14.dp.roundToPx()
+        val preferredGapWidth = 6.dp.roundToPx()
+        val minimumCardWidth = 120.dp.roundToPx()
+        val preferredWidth = preferredTimeWidth + preferredTrackWidth + preferredGapWidth +
+            minimumCardWidth
+        val rowWidth = constraints.constrainWidth(
+            if (constraints.hasBoundedWidth) constraints.maxWidth else preferredWidth,
+        )
+        val timeWidth = minOf(preferredTimeWidth, rowWidth)
+        val trackWidth = minOf(preferredTrackWidth, (rowWidth - timeWidth).coerceAtLeast(0))
+        val gapWidth = minOf(
+            preferredGapWidth,
+            (rowWidth - timeWidth - trackWidth).coerceAtLeast(0),
+        )
+        val cardWidth = (rowWidth - timeWidth - trackWidth - gapWidth).coerceAtLeast(0)
+        val childConstraints = constraints.copy(
+            minWidth = timeWidth,
+            maxWidth = timeWidth,
+            minHeight = 0,
+        )
+        val time = measurables[0].measure(childConstraints)
+        var nextIndex = 1
+        val incomingMeasurable = if (!isFirst) measurables[nextIndex++] else null
+        val outgoingMeasurable = if (!isLast) measurables[nextIndex++] else null
+        val dotSize = minOf(10.dp.roundToPx(), constraints.maxHeight)
+        val dot = measurables[nextIndex++].measure(Constraints.fixed(dotSize, dotSize))
+        val card = measurables[nextIndex].measure(
+            constraints.copy(
+                minWidth = cardWidth,
+                maxWidth = cardWidth,
+                minHeight = 0,
+            ),
+        )
+        val contentHeight = constraints.constrainHeight(
+            maxOf(68.dp.roundToPx(), time.height, dot.height, card.height),
+        )
+        val gapAfterPx = if (isLast) 0 else gapAfter.roundToPx()
+        val rowHeight = constraints.constrainHeight(contentHeight + gapAfterPx)
+        val centerY = contentHeight / 2
+        val trackLineWidth = 1.dp.roundToPx().coerceAtLeast(1)
+        val trackX = timeWidth + ((trackWidth - trackLineWidth).coerceAtLeast(0) / 2)
+        val incoming = incomingMeasurable?.measure(
+            Constraints.fixed(trackLineWidth, centerY),
+        )
+        val outgoing = outgoingMeasurable?.measure(
+            Constraints.fixed(trackLineWidth, rowHeight - centerY),
+        )
+
+        layout(rowWidth, rowHeight) {
+            time.placeRelative(0, (contentHeight - time.height) / 2)
+            incoming?.placeRelative(trackX, 0)
+            outgoing?.placeRelative(trackX, centerY)
+            dot.placeRelative(
+                timeWidth + ((trackWidth - dot.width).coerceAtLeast(0) / 2),
+                (contentHeight - dot.height) / 2,
+            )
+            card.placeRelative(
+                timeWidth + trackWidth + gapWidth,
+                (contentHeight - card.height) / 2,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TimelineTrackSegment(tag: String, color: Color) {
+    Spacer(
+        Modifier
+            .testTag(tag)
+            .drawBehind {
+                drawRect(
+                    color = color,
+                    size = size,
+                )
+            },
+    )
+}
+
+@Composable
+private fun HomeTimelineTag(text: String, tint: Color) {
+    Text(
+        text,
+        modifier = Modifier
+            .padding(start = 4.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(tint.copy(alpha = 0.14f))
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = tint,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+    )
 }
 
 @Composable
@@ -721,15 +1924,21 @@ private fun ReadingCard() {
 }
 
 @Composable
-private fun NoTermsCard() {
+private fun NoTermsCard(onSyncNow: () -> Unit = {}) {
     GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("尚未取得学期", style = MaterialTheme.typography.titleMedium)
+            Text("尚未同步课表", style = MaterialTheme.typography.titleMedium)
             Text(
-                "点击右上角刷新重新读取；需要登录时，按上方提示完成登录后继续。",
+                "未同步课表，点击下方立即同步或右上角刷新按钮从学校获取。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            com.upcpocket.app.ui.components.CampusButton(
+                onClick = onSyncNow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("立即同步")
+            }
         }
     }
 }
@@ -982,7 +2191,7 @@ internal fun ConnectionBanner(
             state.weekFetchedAtEpochMillis?.let { fetched ->
                 Text(
                     "更新于 ${formatFetchedAt(fetched)}" +
-                        if (state.weekState == TimetableWeekState.CACHED) " · 缓存" else "",
+                        if (state.weekState == TimetableWeekState.CACHED || state.connection == TimetableConnection.DEGRADED_CACHE) " · 本机缓存" else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
@@ -1026,38 +2235,76 @@ internal fun ConnectionBanner(
 internal fun WeekPanel(
     state: TimetableUiState,
     onCourseClick: (TimetableMeeting) -> Unit,
+    onFetchWeek: (() -> Unit)? = null,
     daysWithAgenda: Set<LocalDate> = emptySet(),
     onAgendaDateClick: ((LocalDate) -> Unit)? = null,
 ) {
-    GlassCard(Modifier.fillMaxWidth()) {
+    GlassCard(
+        Modifier.fillMaxWidth().campusReducedReflowFade(
+            changeKey = Triple(state.selectedYear, state.selectedTerm, state.selectedWeek),
+            resetKey = listOf(
+                state.accountEpoch, state.selectedYear, state.selectedTerm,
+                state.weekState == TimetableWeekState.NOT_QUERIED ||
+                    state.weekState == TimetableWeekState.ERROR ||
+                    (state.weekState == TimetableWeekState.LOADING && state.meetings.isEmpty()),
+            ),
+        ),
+    ) {
         Column(Modifier.padding(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                state.weekFetchedAtEpochMillis?.let { fetched ->
+                    if (state.weekState == TimetableWeekState.CACHED ||
+                        (state.weekState == TimetableWeekState.EMPTY && state.connection == TimetableConnection.DEGRADED_CACHE)
+                    ) {
+                        Text(
+                            text = "本机缓存 · ${formatFetchedAt(fetched)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
+                }
                 Spacer(Modifier.weight(1f))
-                when (state.weekState) {
-                    TimetableWeekState.READY -> StatusPill(
+                when {
+                    state.weekState == TimetableWeekState.READY -> StatusPill(
                         text = "已更新",
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
-                    TimetableWeekState.CACHED -> StatusPill(
-                        text = "缓存",
+                    state.weekState == TimetableWeekState.CACHED ||
+                        (state.weekState == TimetableWeekState.EMPTY && state.connection == TimetableConnection.DEGRADED_CACHE) -> StatusPill(
+                        text = "本机缓存",
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
-                    TimetableWeekState.ERROR -> StatusPill(
+                    state.weekState == TimetableWeekState.ERROR -> StatusPill(
                         text = "未更新",
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     )
-                    else -> Unit
+                    state.weekState == TimetableWeekState.EMPTY -> StatusPill(
+                        text = "已更新",
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
                 }
             }
             Spacer(Modifier.height(4.dp))
             when (state.weekState) {
-                TimetableWeekState.NOT_QUERIED ->
-                    EmptyWeekHint("这一周还没有查询，点击右上角刷新。")
+                TimetableWeekState.NOT_QUERIED -> {
+                    val weekLabel = state.selectedWeek?.let { "第 $it 周尚未缓存" } ?: "本周尚未缓存"
+                    EmptyWeekHint(
+                        text = "$weekLabel\n可点击下方按需拉取，或点右上角刷新同步学校最新课表。",
+                        actionLabel = if (onFetchWeek != null && !state.isBusy) "拉取本周课表" else null,
+                        onAction = onFetchWeek,
+                    )
+                }
                 TimetableWeekState.ERROR ->
-                    EmptyWeekHint("查询失败，暂无缓存。")
+                    EmptyWeekHint(
+                        text = "查询失败，暂无缓存。",
+                        actionLabel = if (onFetchWeek != null && !state.isBusy) "拉取本周课表" else null,
+                        onAction = onFetchWeek,
+                    )
                 TimetableWeekState.LOADING -> if (state.meetings.isEmpty()) {
                     Box(
                         Modifier
@@ -1080,14 +2327,18 @@ internal fun WeekPanel(
 }
 
 @Composable
-private fun EmptyWeekHint(text: String) {
+private fun EmptyWeekHint(
+    text: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 88.dp)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
             text = text,
@@ -1095,6 +2346,11 @@ private fun EmptyWeekHint(text: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        if (actionLabel != null && onAction != null) {
+            com.upcpocket.app.ui.components.CampusOutlinedButton(onClick = onAction) {
+                Text(actionLabel)
+            }
+        }
     }
 }
 
@@ -1140,20 +2396,43 @@ private fun WeekGrid(
     val periodColumnWidth = maxOf(PERIOD_COLUMN_WIDTH, 34.dp * fontScale)
     val minDayWidth = maxOf(BASE_MIN_DAY_WIDTH, BASE_MIN_DAY_WIDTH * fontScale)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val available = (maxWidth - periodColumnWidth).coerceAtLeast(0.dp)
+        val viewportWidth = maxWidth
+        val available = (viewportWidth - periodColumnWidth).coerceAtLeast(0.dp)
         val dayWidth = (available / 7f).coerceAtLeast(minDayWidth)
         val slotHeight = standardSlotHeight
         // 仅当最小日宽也放不下七天时横滑，避免平均除法的浮点余差误触发。
-        val needsScroll = minDayWidth * 7 + periodColumnWidth > maxWidth
-        Row(
-            Modifier.then(
-                if (needsScroll) {
-                    Modifier.horizontalScroll(rememberScrollState())
-                } else {
-                    Modifier
-                },
-            ).testTag("timetable_week_grid"),
+        val needsScroll = minDayWidth * 7 + periodColumnWidth > viewportWidth
+        val reducedMotion = rememberCampusReducedMotion()
+        val innerPadding = with(density) { 0.5.dp.roundToPx().toDp() }
+        val placedDayWidth = with(density) { dayWidth.roundToPx().toDp() }
+        val placedPeriodWidth = with(density) { periodColumnWidth.roundToPx().toDp() }
+        val placements = remember(view.meetings, view.dates, placedDayWidth, slotHeight, placedPeriodWidth, dayHeaderHeight, innerPadding) {
+            val candidates = view.dates.flatMapIndexed { dayIndex, date ->
+                val meetings = byDate[date].orEmpty()
+                val lanes = assignLanes(meetings)
+                meetings.mapIndexed { index, meeting ->
+                    val lane = lanes.getOrElse(index) { DayLane(lane = 0, laneCount = 1) }
+                    val laneWidth = (placedDayWidth - innerPadding * 2) / lane.laneCount.coerceAtLeast(1)
+                    WeekCoursePlacement(
+                        series = listOf(meeting.courseId?.takeIf { it.isNotBlank() } ?: meeting.courseName, meeting.teacher.orEmpty()),
+                        meeting = meeting, index = index,
+                        x = placedPeriodWidth + placedDayWidth * dayIndex + innerPadding + laneWidth * lane.lane + 1.dp,
+                        y = with(density) {
+                            dayHeaderHeight.roundToPx().toDp() +
+                                (slotHeight * (meeting.startPeriod - 1) + 1.dp).roundToPx().toDp()
+                        },
+                        width = (laneWidth - 2.dp).coerceAtLeast(1.dp),
+                        height = slotHeight * (meeting.endPeriod - meeting.startPeriod + 1) - 2.dp,
+                    )
+                }
+            }
+            candidates
+        }
+        Box(
+            Modifier.then(if (needsScroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                .testTag("timetable_week_grid"),
         ) {
+        Row {
             Column(Modifier.width(periodColumnWidth)) {
                 Spacer(Modifier.height(dayHeaderHeight))
                 repeat(PERIODS) { index ->
@@ -1213,12 +2492,243 @@ private fun WeekGrid(
                     isToday = date == actualToday,
                     known = date in view.knownDates,
                     hasAgenda = date in daysWithAgenda,
-                    meetings = byDate[date].orEmpty(),
-                    colorSlots = state.courseColorSlots,
-                    onCourseClick = onCourseClick,
                     onAgendaClick = onAgendaDateClick?.let { callback ->
                         { callback(date) }
                     },
+                )
+            }
+        }
+        val overlayModifier = Modifier.matchParentSize()
+        val configuration = LocalConfiguration.current
+        val layoutDirection = LocalLayoutDirection.current
+        key(state.accountEpoch, state.selectedYear, state.selectedTerm, viewportWidth,
+            configuration.screenWidthDp, configuration.screenHeightDp, layoutDirection, density.density, fontScale) {
+            if (reducedMotion) {
+                WeekCourseOverlay(placements, state.courseColorSlots, onCourseClick, true, null, overlayModifier)
+            } else {
+                LookaheadScope {
+                    WeekCourseOverlay(placements, state.courseColorSlots, onCourseClick, false, this, overlayModifier)
+                }
+            }
+        }
+        }
+    }
+}
+
+internal data class WeekCoursePlacement(
+    val series: List<String>,
+    val meeting: TimetableMeeting,
+    val index: Int,
+    val x: Dp,
+    val y: Dp,
+    val width: Dp,
+    val height: Dp,
+    val id: List<String> = emptyList(),
+)
+
+// Match unambiguous identical slots first, then a single remaining pair in a series.
+// Ambiguous duplicates deliberately receive fresh identities and fade instead of moving.
+internal fun matchWeekPlacements(
+    previous: List<WeekCoursePlacement>,
+    current: List<WeekCoursePlacement>,
+): List<WeekCoursePlacement> {
+    fun slot(item: WeekCoursePlacement) = listOf(
+        item.meeting.weekday, item.meeting.startPeriod, item.meeting.endPeriod,
+    )
+    val result = arrayOfNulls<List<String>>(current.size)
+    val remainingOld = previous.indices.toMutableSet()
+    val remainingNew = current.indices.toMutableSet()
+    val oldSlots = previous.indices.groupBy { previous[it].series to slot(previous[it]) }
+    val newSlots = current.indices.groupBy { current[it].series to slot(current[it]) }
+    for ((key, newIndices) in newSlots) {
+        val oldIndices = oldSlots[key].orEmpty()
+        if (oldIndices.size == 1 && newIndices.size == 1) {
+            val old = oldIndices.single()
+            val new = newIndices.single()
+            result[new] = previous[old].id
+            remainingOld.remove(old)
+            remainingNew.remove(new)
+        }
+    }
+    val oldSeries = remainingOld.groupBy { previous[it].series }
+    val newSeries = remainingNew.groupBy { current[it].series }
+    for ((series, newIndices) in newSeries) {
+        val oldIndices = oldSeries[series].orEmpty()
+        if (oldIndices.size == 1 && newIndices.size == 1) {
+            result[newIndices.single()] = previous[oldIndices.single()].id
+        }
+    }
+    val used = previous.mapTo(mutableSetOf()) { it.id }
+    return current.mapIndexed { index, item ->
+        val id = result[index] ?: run {
+            val base = item.series + slot(item).map(Int::toString)
+            var suffix = 0
+            var candidate = base + suffix.toString()
+            while (candidate in used) {
+                suffix++
+                candidate = base + suffix.toString()
+            }
+            used.add(candidate)
+            candidate
+        }
+        item.copy(id = id)
+    }
+}
+
+@Composable
+private fun WeekCourseOverlay(
+    placements: List<WeekCoursePlacement>,
+    colorSlots: Map<String, Int>,
+    onCourseClick: (TimetableMeeting) -> Unit,
+    reducedMotion: Boolean,
+    scope: androidx.compose.ui.layout.LookaheadScope?,
+    modifier: Modifier,
+) {
+    var previous by remember { mutableStateOf(matchWeekPlacements(emptyList(), placements)) }
+    val resolved = remember(placements) {
+        if (previous.map { it.copy(id = emptyList()) } == placements) previous
+        else matchWeekPlacements(previous, placements)
+    }
+    var exiting by remember { mutableStateOf(emptyList<WeekCoursePlacement>()) }
+    var exitingFor by remember { mutableStateOf(placements) }
+    var exitGeneration by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(placements, reducedMotion) {
+        val currentIds = resolved.mapTo(hashSetOf()) { it.id }
+        exitingFor = placements
+        exitGeneration++
+        exiting = if (reducedMotion) emptyList() else previous.filter { it.id !in currentIds }
+        previous = resolved
+        if (exiting.isNotEmpty()) {
+            delay(90)
+            exiting = emptyList()
+        }
+    }
+    Box(modifier) {
+        exiting.filter { old -> exitingFor == placements && resolved.none { it.id == old.id } }.forEach { item ->
+            key("exit", exitGeneration, item.id) {
+                val visibility = remember { MutableTransitionState(true).apply { targetState = false } }
+                AnimatedVisibility(visibleState = visibility, enter = fadeIn(tween(150, delayMillis = 150)), exit = fadeOut(tween(90))) {
+                    WeekCourseCard(item, colorSlots, onCourseClick, Modifier.offset(item.x, item.y), active = false)
+                }
+            }
+        }
+        resolved.forEach { item ->
+            key(item.id) {
+                val visibility = remember { MutableTransitionState(reducedMotion || previous.any { it.id == item.id }).apply { targetState = true } }
+                val position = Modifier.offset(item.x, item.y)
+                val modifier = if (reducedMotion || scope == null) position else Modifier.animateBounds(
+                    lookaheadScope = scope,
+                    modifier = position,
+                    boundsTransform = BoundsTransform { _, _ -> tween(300, easing = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)) },
+                )
+                AnimatedVisibility(visibleState = visibility, modifier = modifier, enter = fadeIn(tween(150, delayMillis = 150)), exit = fadeOut(tween(90))) {
+                    WeekCourseCard(item, colorSlots, onCourseClick, Modifier, active = visibility.isIdle && visibility.currentState)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekCourseCard(
+    item: WeekCoursePlacement,
+    colorSlots: Map<String, Int>,
+    onCourseClick: (TimetableMeeting) -> Unit,
+    modifier: Modifier,
+    active: Boolean,
+) {
+    val meeting = item.meeting
+    val index = item.index
+    val cardWidth = item.width
+    val height = item.height
+    val periodCount = meeting.endPeriod - meeting.startPeriod + 1
+    val tone = courseTone(meeting, colorSlots[courseColorKey(meeting)])
+    val source = rememberCampusSheetSource(color = tone.container, cornerRadius = 6.dp, title = meeting.courseName)
+    val capture = LocalTimetableSheetCapture.current
+    val timeLabel = UpcTimetableSchedule.label(meeting)
+    val timeLines = timeLabel?.split('–', limit = 2)?.let { parts ->
+        if (parts.size == 2) "${parts[0]}\n${parts[1]}" else timeLabel
+    } ?: "时间待确认"
+    val location = meeting.location?.takeIf(String::isNotBlank) ?: "地点未提供"
+    val courseTag = "timetable_course_${meeting.date}_${meeting.startPeriod}_$index"
+    Surface(
+        modifier = modifier
+            .width(cardWidth)
+            .height(height)
+            .clip(RoundedCornerShape(6.dp))
+            .background(tone.container, RoundedCornerShape(6.dp))
+            .glassHighlight(RoundedCornerShape(6.dp))
+            .then(if (active) Modifier.campusSheetSource(source).clickable {
+                capture(source.capture())
+                onCourseClick(meeting)
+            } else Modifier)
+            .then(if (active) Modifier.semantics {
+                contentDescription = listOfNotNull(
+                    "课程详情 ${meeting.courseName}",
+                    meeting.sourcePeriodsLabel(),
+                    "上课时间 ${timeLabel ?: "时间待确认"}",
+                    meeting.location?.takeIf(String::isNotBlank)?.let { "地点 $it" },
+                ).joinToString("，")
+            } else Modifier.clearAndSetSemantics { }),
+        shape = RoundedCornerShape(6.dp),
+        color = Color.Transparent,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
+        if (periodCount >= 2 && cardWidth >= CARD_DETAIL_MIN_WIDTH) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 1.dp, vertical = 1.dp),
+            ) {
+                TimetableCardRegion {
+                    TimetableCardText(
+                        text = meeting.courseName,
+                        color = tone.content,
+                        fontSize = 9.sp,
+                        lineHeight = 10.sp,
+                        maxLines = 2,
+                        fontWeight = FontWeight.SemiBold,
+                        testTag = "${courseTag}_title",
+                    )
+                }
+                TimetableCardRegion {
+                    TimetableCardText(
+                        text = timeLines,
+                        color = tone.content.copy(alpha = 0.9f),
+                        fontSize = 8.sp,
+                        lineHeight = 9.sp,
+                        maxLines = 2,
+                        testTag = "${courseTag}_time",
+                    )
+                }
+                TimetableCardRegion {
+                    TimetableCardText(
+                        text = location,
+                        color = tone.content.copy(alpha = 0.85f),
+                        fontSize = 8.sp,
+                        lineHeight = 9.sp,
+                        maxLines = 2,
+                        testTag = "${courseTag}_location",
+                    )
+                }
+            }
+        } else {
+            val narrow = cardWidth < CARD_COMPACT_MIN_WIDTH
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 0.5.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                TimetableCardText(
+                    text = meeting.courseName,
+                    color = tone.content,
+                    fontSize = if (narrow) 7.sp else 9.sp,
+                    lineHeight = if (narrow) 8.sp else 10.sp,
+                    maxLines = 2,
+                    fontWeight = FontWeight.SemiBold,
+                    testTag = "${courseTag}_title",
                 )
             }
         }
@@ -1233,13 +2743,11 @@ private fun DayColumn(
     dayHeaderHeight: Dp,
     isToday: Boolean,
     known: Boolean,
-    meetings: List<TimetableMeeting>,
-    colorSlots: Map<String, Int>,
-    onCourseClick: (TimetableMeeting) -> Unit,
     hasAgenda: Boolean = false,
     onAgendaClick: (() -> Unit)? = null,
 ) {
-    val laneInfo = remember(meetings) { assignLanes(meetings) }
+    val daySource = rememberCampusSheetSource(cornerRadius = 6.dp)
+    val capture = LocalTimetableSheetCapture.current
     Column(
         Modifier
             .width(width)
@@ -1261,10 +2769,10 @@ private fun DayColumn(
                 )
                 .then(
                     if (onAgendaClick != null) {
-                        Modifier.clickable(
+                        Modifier.campusSheetSource(daySource).clickable(
                             onClickLabel = "查看 ${date.monthValue}月${date.dayOfMonth}日个人日程",
                             role = Role.Button,
-                            onClick = onAgendaClick,
+                            onClick = { capture(daySource.capture()); onAgendaClick() },
                         )
                     } else {
                         Modifier
@@ -1367,101 +2875,7 @@ private fun DayColumn(
                 )
             }
 
-            meetings.forEachIndexed { index, meeting ->
-                val dayLane = laneInfo.getOrElse(index) { DayLane(lane = 0, laneCount = 1) }
-                val laneWidth = maxWidth / dayLane.laneCount.coerceAtLeast(1)
-                val cardWidth = (laneWidth - 2.dp).coerceAtLeast(1.dp)
-                val periodCount = meeting.endPeriod - meeting.startPeriod + 1
-                val top = slotHeight * (meeting.startPeriod - 1)
-                val height = slotHeight * periodCount - 2.dp
-                val tone = courseTone(meeting, colorSlots[courseColorKey(meeting)])
-                val timeLabel = UpcTimetableSchedule.label(meeting)
-                val timeLines = timeLabel?.split('–', limit = 2)?.let { parts ->
-                    if (parts.size == 2) "${parts[0]}\n${parts[1]}" else timeLabel
-                } ?: "时间待确认"
-                val location = meeting.location?.takeIf(String::isNotBlank) ?: "地点未提供"
-                val courseTag = "timetable_course_${meeting.date}_${meeting.startPeriod}_$index"
-                Surface(
-                    modifier = Modifier
-                        .offset(x = laneWidth * dayLane.lane + 1.dp, y = top + 1.dp)
-                        .width(cardWidth)
-                        .height(height)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(tone.container, RoundedCornerShape(6.dp))
-                        .glassHighlight(RoundedCornerShape(6.dp))
-                        .clickable { onCourseClick(meeting) }
-                        .semantics {
-                            contentDescription = listOfNotNull(
-                                "课程详情 ${meeting.courseName}",
-                                meeting.sourcePeriodsLabel(),
-                                "上课时间 ${timeLabel ?: "时间待确认"}",
-                                meeting.location?.takeIf(String::isNotBlank)?.let { "地点 $it" },
-                            ).joinToString("，")
-                        },
-                    shape = RoundedCornerShape(6.dp),
-                    color = Color.Transparent,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp,
-                ) {
-                    if (periodCount >= 2 && cardWidth >= CARD_DETAIL_MIN_WIDTH) {
-                        Column(
-                            Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 1.dp, vertical = 1.dp),
-                        ) {
-                            TimetableCardRegion {
-                                TimetableCardText(
-                                    text = meeting.courseName,
-                                    color = tone.content,
-                                    fontSize = 9.sp,
-                                    lineHeight = 10.sp,
-                                    maxLines = 2,
-                                    fontWeight = FontWeight.SemiBold,
-                                    testTag = "${courseTag}_title",
-                                )
-                            }
-                            TimetableCardRegion {
-                                TimetableCardText(
-                                    text = timeLines,
-                                    color = tone.content.copy(alpha = 0.9f),
-                                    fontSize = 8.sp,
-                                    lineHeight = 9.sp,
-                                    maxLines = 2,
-                                    testTag = "${courseTag}_time",
-                                )
-                            }
-                            TimetableCardRegion {
-                                TimetableCardText(
-                                    text = location,
-                                    color = tone.content.copy(alpha = 0.85f),
-                                    fontSize = 8.sp,
-                                    lineHeight = 9.sp,
-                                    maxLines = 2,
-                                    testTag = "${courseTag}_location",
-                                )
-                            }
-                        }
-                    } else {
-                        val narrow = cardWidth < CARD_COMPACT_MIN_WIDTH
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 0.5.dp, vertical = 1.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            TimetableCardText(
-                                text = meeting.courseName,
-                                color = tone.content,
-                                fontSize = if (narrow) 7.sp else 9.sp,
-                                lineHeight = if (narrow) 8.sp else 10.sp,
-                                maxLines = 2,
-                                fontWeight = FontWeight.SemiBold,
-                                testTag = "${courseTag}_title",
-                            )
-                        }
-                    }
-                }
-            }
+
         }
     }
 }
@@ -1477,14 +2891,21 @@ internal fun TodayPanel(
     onAgendaClick: ((String) -> Unit)? = null,
     onAgendaCreate: (() -> Unit)? = null,
 ) {
+    val addSource = rememberCampusSheetSource()
+    val capture = LocalTimetableSheetCapture.current
     val today = state.today
     var todayNow by remember { mutableStateOf(java.time.LocalDate.now(TIMETABLE_ZONE)) }
     var now by remember { mutableStateOf(java.time.LocalTime.now(TIMETABLE_ZONE)) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            todayNow = java.time.LocalDate.now(TIMETABLE_ZONE)
-            now = java.time.LocalTime.now(TIMETABLE_ZONE)
-            delay(30_000)
+    val pageActive = LocalPluginPageActive.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(pageActive, lifecycle) {
+        if (!pageActive) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                todayNow = java.time.LocalDate.now(TIMETABLE_ZONE)
+                now = java.time.LocalTime.now(TIMETABLE_ZONE)
+                delay(30_000)
+            }
         }
     }
     val matchesActualToday = today == todayNow
@@ -1536,8 +2957,8 @@ internal fun TodayPanel(
                 }
                 if (agenda != null && onAgendaCreate != null) {
                     com.upcpocket.app.ui.components.CampusTextButton(
-                        onClick = onAgendaCreate,
-                        modifier = Modifier
+                        onClick = { capture(addSource.capture()); onAgendaCreate() },
+                        modifier = Modifier.campusSheetSource(addSource)
                             .heightIn(min = 48.dp)
                             .testTag("today_agenda_add"),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
@@ -1813,12 +3234,15 @@ private fun TodayCourseRow(
 ) {
     val ended = range != null && range.endMinute <= nowMinute
     val tone = courseTone(meeting, toneSlot)
+    val source = rememberCampusSheetSource(cornerRadius = 10.dp, title = meeting.courseName)
+    val capture = LocalTimetableSheetCapture.current
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
+            .campusSheetSource(source)
+            .clickable { capture(source.capture()); onClick() }
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -1930,8 +3354,10 @@ internal fun CourseDetailBottomSheet(
     meeting: TimetableMeeting,
     onDismiss: () -> Unit,
     onOpenCampusLocation: ((String) -> Unit)? = null,
+    visible: Boolean = true,
 ) {
     ModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -2019,10 +3445,12 @@ private fun DetailLine(label: String, value: String) {
 
 @Composable
 private fun TimetableInfoDialog(
+    visible: Boolean,
     onDismiss: () -> Unit,
     onOpenWebLogin: () -> Unit,
 ) {
     com.upcpocket.app.ui.components.CampusAlertDialog(
+        visible = visible,
         onDismissRequest = onDismiss,
         title = { Text("课表说明") },
         text = {
@@ -2192,7 +3620,7 @@ private fun connectionLabel(connection: TimetableConnection): String = when (con
     TimetableConnection.NETWORK_UNAVAILABLE -> "网络不可用"
     TimetableConnection.PROTOCOL_ERROR -> "服务异常"
     TimetableConnection.SESSION_EXPIRED -> "登录失效"
-    TimetableConnection.DEGRADED_CACHE -> "缓存"
+    TimetableConnection.DEGRADED_CACHE -> "本机缓存"
 }
 
 private fun formatFetchedAt(epochMillis: Long): String =

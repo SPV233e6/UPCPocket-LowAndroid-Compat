@@ -19,7 +19,7 @@ import com.upcpocket.app.plugin.ui.UiSurface
 import com.upcpocket.app.upcauth.TimetableAuthenticator
 
 object TimetableCapabilities {
-    val week = capabilityKey<TimetableService>("timetable.week")
+    val week = capabilityKey<TimetableHostAccess>("timetable.week")
 }
 
 val TIMETABLE_PLUGIN_ID: PluginId = PluginId.parse("timetable")
@@ -43,11 +43,7 @@ class TimetablePlugin(
     private val resolveCampusMap: () -> TimetableCampusMap? = { null },
 ) : Plugin, PluginUiContributor {
 
-    override val descriptor: PluginDescriptor = PluginDescriptor(
-        id = TIMETABLE_PLUGIN_ID,
-        version = "1.0.0",
-        capabilities = setOf(TimetableCapabilities.week.id),
-    )
+    override val descriptor: PluginDescriptor = DESCRIPTOR
 
     val service: TimetableService = TimetableService(
         account = account,
@@ -65,6 +61,14 @@ class TimetablePlugin(
 
     override fun capabilities(): List<PluginCapability> =
         listOf(PluginCapability(TimetableCapabilities.week, service))
+
+    companion object {
+        val DESCRIPTOR: PluginDescriptor = PluginDescriptor(
+            id = TIMETABLE_PLUGIN_ID,
+            version = "1.0.0",
+            capabilities = setOf(TimetableCapabilities.week.id),
+        )
+    }
 }
 
 internal class TimetableUi(

@@ -13,7 +13,9 @@ private const val UPDATE_LOG_TAG = "UPCUpdate"
 object UpdateControllerFactory {
     fun create(context: Context, scope: CoroutineScope): UpdateController {
         val appContext = context.applicationContext
-        val sources = UpdateSources.activeSources()
+        // 兼容版使用独立包名和签名，尚未部署自己的签名更新清单。
+        // 仅保留显式配置的 debug 测试源；发行版不请求或提示上游 APK。
+        val sources = listOfNotNull(UpdateSources.debugTestSource())
         val stateStore = UpdateStateStore(
             File(appContext.noBackupFilesDir, "updates/state.json"),
         )

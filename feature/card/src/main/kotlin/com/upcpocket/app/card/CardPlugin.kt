@@ -20,7 +20,7 @@ import com.upcpocket.app.plugin.ui.PluginUiRegistry
 
 /** 余额插件公开能力的稳定键。 */
 object CardCapabilities {
-    val balance = capabilityKey<CardBalanceService>("card.balance")
+    val balance = capabilityKey<CardHostAccess>("card.balance")
     val history = capabilityKey<CardHistoryClient>("card.history")
     val recharge = capabilityKey<CardRechargeService>("card.recharge")
 }
@@ -43,20 +43,14 @@ class CardPlugin(
     interactiveHistoryAuthenticator: CardHistoryInteractiveAuthenticator? = null,
 ) : Plugin, PluginUiContributor {
 
-    override val descriptor: PluginDescriptor = PluginDescriptor(
-        id = CARD_PLUGIN_ID,
-        version = "1.0.0",
-        capabilities = buildSet {
-            add(CardCapabilities.balance.id)
-            if (historyAuthenticator != null) { add(CardCapabilities.history.id);add(CardCapabilities.recharge.id) }
-        },
-    )
+    override val descriptor: PluginDescriptor = descriptor(historyAuthenticator != null)
 
     val service: CardBalanceService = CardBalanceService(
         repositoryProvider = {
             DirectCardBalanceRepository(
                 store = DirectCardBalanceStore(context.applicationContext.noBackupFilesDir),
                 account = account,
+                onFailClosed = onSnapshotChanged,
             )
         },
         account = account,
@@ -82,4 +76,20 @@ class CardPlugin(
             history?.let { add(PluginCapability(CardCapabilities.history, it)) }
             recharge?.let { add(PluginCapability(CardCapabilities.recharge, it)) }
         }
+
+    companion object {
+        fun descriptor(hasHistory: Boolean = true): PluginDescriptor = PluginDescriptor(
+            id = CARD_PLUGIN_ID,
+            version = "1.0.0",
+            capabilities = buildSet {
+                add(CardCapabilities.balance.id)
+                if (hasHistory) {
+                    add(CardCapabilities.history.id)
+                    add(CardCapabilities.recharge.id)
+                }
+            },
+        )
+
+        val DESCRIPTOR: PluginDescriptor = descriptor(hasHistory = true)
+    }
 }

@@ -36,7 +36,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Tune
-import com.upcpocket.app.ui.components.GlassAlertDialog as AlertDialog
+import com.upcpocket.app.ui.components.CampusRetainedWindow
 import com.upcpocket.app.ui.components.GlassButton as Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -89,6 +89,8 @@ import com.upcpocket.app.domain.FocusStats
 import com.upcpocket.app.domain.Phase
 import com.upcpocket.app.domain.PomodoroClock
 import com.upcpocket.app.focus.FocusService
+import com.upcpocket.app.ui.components.LocalCampusFocusNavigation
+import com.upcpocket.app.ui.components.campusBackFocus
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -119,6 +121,7 @@ fun FocusScreen(
     val ui by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val active = LocalPluginPageActive.current
+    val focusNavigation = LocalCampusFocusNavigation.current
     val dockClearance = LocalDockClearance.current
 
     var permissionAsked by remember { mutableStateOf(false) }
@@ -153,7 +156,13 @@ fun FocusScreen(
                 title = { Text("专注") },
                 actions = {
                     com.upcpocket.app.ui.components.CampusIconButton(
-                        onClick = onOpenStats,
+                        onClick = {
+                            if (focusNavigation == null) onOpenStats()
+                            else focusNavigation.openFrom("focus:stats:toolbar", onOpenStats)
+                        },
+                        modifier = if (focusNavigation == null) Modifier else Modifier.campusBackFocus(
+                            focusNavigation.returnFocus, "focus:stats:toolbar", active,
+                        ),
                         tonal = true,
                     ) {
                         Icon(Icons.Filled.Insights, contentDescription = "学习统计")
@@ -176,7 +185,7 @@ fun FocusScreen(
         ) {
             Spacer(Modifier.height(2.dp))
 
-            TimerDial(ui)
+            TimerDial(ui, active)
 
             Controls(ui, vm)
 
@@ -190,7 +199,7 @@ fun FocusScreen(
                 onManage = { showManageTags = true },
             )
 
-            TodayCard(ui, onManual = { showManual = true }, onOpenStats = onOpenStats)
+            TodayCard(ui, onManual = { showManual = true }, onOpenStats = onOpenStats, active = active)
 
             TodayRecords(ui.todayRecords, onDelete = vm::deleteRecord)
 
@@ -198,9 +207,10 @@ fun FocusScreen(
         }
     }
 
-    if (showSettings) {
+    CampusRetainedWindow(Unit.takeIf { showSettings }) { _, visible ->
         TimerSettingsDialog(
             ui = ui,
+            visible = visible,
             onDismiss = { showSettings = false },
             onPreset = vm::applyPreset,
             onSave = { f, s, l, e, ab, af ->
@@ -211,9 +221,10 @@ fun FocusScreen(
         )
     }
 
-    if (showNewTag) {
+    CampusRetainedWindow(Unit.takeIf { showNewTag }) { _, visible ->
         NewTagDialog(
             existing = ui.tags.map { it.name },
+            visible = visible,
             onDismiss = { showNewTag = false },
             onConfirm = { name ->
                 vm.createTag(name)
@@ -222,17 +233,19 @@ fun FocusScreen(
         )
     }
 
-    if (showManageTags) {
+    CampusRetainedWindow(Unit.takeIf { showManageTags }) { _, visible ->
         TagManageDialog(
             tags = ui.tags,
+            visible = visible,
             onRename = vm::renameTag,
             onDelete = vm::archiveTag,
             onDismiss = { showManageTags = false },
         )
     }
 
-    if (showManual) {
+    CampusRetainedWindow(Unit.takeIf { showManual }) { _, visible ->
         ManualRecordDialog(
+            visible = visible,
             onDismiss = { showManual = false },
             onConfirm = { minutes, daysBack ->
                 val now = System.currentTimeMillis()
@@ -247,7 +260,7 @@ fun FocusScreen(
 // ── 计时圆盘 ──────────────────────────────────────────────────────────────
 
 @Composable
-private fun TimerDial(ui: FocusUiState) {
+private fun TimerDial(ui: FocusUiState, active: Boolean) {
     val phase = ui.timer.phase
     val total = ui.displayTotalSeconds.coerceAtLeast(1)
     val remaining = if (ui.timer.idle) total else ui.timer.remainingSeconds
@@ -286,7 +299,9 @@ private fun TimerDial(ui: FocusUiState) {
                 )
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(
                 text = when {
                     ui.timer.idle -> "下一个：${phase.label}"
@@ -430,13 +445,6 @@ private fun TagSection(
                 },
             )
         }
-        if (ui.tagName.isNotBlank()) {
-            Text(
-                text = "记到「${ui.tagName}」",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 
@@ -444,6 +452,7 @@ private fun TagSection(
 @Composable
 private fun TagManageDialog(
     tags: List<FocusTagEntity>,
+    visible: Boolean,
     onRename: (Long, String) -> Unit,
     onDelete: (Long) -> Unit,
     onDismiss: () -> Unit,
@@ -453,6 +462,7 @@ private fun TagManageDialog(
     var pendingDelete by remember { mutableStateOf<FocusTagEntity?>(null) }
 
     com.upcpocket.app.ui.components.CampusAlertDialog(
+        visible = visible,
         onDismissRequest = onDismiss,
         title = { Text("管理标签") },
         text = {
@@ -508,8 +518,9 @@ private fun TagManageDialog(
         confirmButton = { com.upcpocket.app.ui.components.CampusTextButton(onClick = onDismiss) { Text("完成") } },
     )
 
-    pendingDelete?.let { tag ->
+    CampusRetainedWindow(pendingDelete.takeIf { visible }) { tag, deleteVisible ->
         com.upcpocket.app.ui.components.CampusAlertDialog(
+            visible = deleteVisible,
             onDismissRequest = { pendingDelete = null },
             title = { Text("删除标签「${tag.name}」？") },
             text = {
@@ -534,12 +545,21 @@ private fun TagManageDialog(
 // ── 今日统计 ──────────────────────────────────────────────────────────────
 
 @Composable
-private fun TodayCard(ui: FocusUiState, onManual: () -> Unit, onOpenStats: () -> Unit) {
+private fun TodayCard(ui: FocusUiState, onManual: () -> Unit, onOpenStats: () -> Unit, active: Boolean) {
+    val focusNavigation = LocalCampusFocusNavigation.current
     GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("今天", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                com.upcpocket.app.ui.components.CampusTextButton(onClick = onOpenStats) {
+                com.upcpocket.app.ui.components.CampusTextButton(
+                    onClick = {
+                        if (focusNavigation == null) onOpenStats()
+                        else focusNavigation.openFrom("focus:stats:today", onOpenStats)
+                    },
+                    modifier = if (focusNavigation == null) Modifier else Modifier.campusBackFocus(
+                        focusNavigation.returnFocus, "focus:stats:today", active,
+                    ),
+                ) {
                     Icon(Icons.Filled.Insights, contentDescription = null, Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("统计")
@@ -636,6 +656,7 @@ private fun TodayRecords(records: List<FocusRecord>, onDelete: (Long) -> Unit) {
 @Composable
 private fun TimerSettingsDialog(
     ui: FocusUiState,
+    visible: Boolean,
     onDismiss: () -> Unit,
     onPreset: (TimerPreset) -> Unit,
     onSave: (Int, Int, Int, Int, Boolean, Boolean) -> Unit,
@@ -648,6 +669,7 @@ private fun TimerSettingsDialog(
     var autoFocus by remember(ui.prefs.autoStartFocus) { mutableStateOf(ui.prefs.autoStartFocus) }
 
     com.upcpocket.app.ui.components.CampusAlertDialog(
+        visible = visible,
         onDismissRequest = onDismiss,
         title = { Text("计时设置") },
         text = {
@@ -719,6 +741,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 @Composable
 private fun NewTagDialog(
     existing: List<String>,
+    visible: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
@@ -726,6 +749,7 @@ private fun NewTagDialog(
     val duplicate = name.trim().isNotEmpty() && existing.any { it.equals(name.trim(), ignoreCase = true) }
 
     com.upcpocket.app.ui.components.CampusAlertDialog(
+        visible = visible,
         onDismissRequest = onDismiss,
         title = { Text("新建标签") },
         text = {
@@ -760,6 +784,7 @@ private fun NewTagDialog(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ManualRecordDialog(
+    visible: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (minutes: Int, daysBack: Int) -> Unit,
 ) {
@@ -769,6 +794,7 @@ private fun ManualRecordDialog(
     val presets = listOf(15, 25, 45, 60, 90)
 
     com.upcpocket.app.ui.components.CampusAlertDialog(
+        visible = visible,
         onDismissRequest = onDismiss,
         title = { Text("补录专注") },
         text = {
@@ -797,11 +823,6 @@ private fun ManualRecordDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    text = "记为已完成，使用当前标签。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },

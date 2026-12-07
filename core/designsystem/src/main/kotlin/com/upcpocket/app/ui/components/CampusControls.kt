@@ -9,15 +9,23 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.upcpocket.app.designsystem.UiStyle
+import com.upcpocket.app.ui.theme.LocalUiStyle
 
 /** Shared theme-aware controls; public upstream APIs keep native Material 3 semantics. */
 @Composable
@@ -106,6 +114,7 @@ fun CampusFilterChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: (@Composable () -> Unit)? = null,
+    paintSelection: Boolean = true,
 ) {
     GlassFilterChip(
         selected = selected,
@@ -114,8 +123,17 @@ fun CampusFilterChip(
         modifier = modifier,
         enabled = enabled,
         leadingIcon = leadingIcon,
+        paintSelection = paintSelection,
     )
 }
+
+@Composable
+fun campusFilterChipSelectionColor(): Color =
+    if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer
+    }
 
 @Composable
 fun CampusSwitch(
@@ -160,6 +178,7 @@ fun CampusAlertDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
     properties: DialogProperties = DialogProperties(),
+    visible: Boolean = true,
 ) {
     GlassAlertDialog(
         onDismissRequest = onDismissRequest,
@@ -170,6 +189,7 @@ fun CampusAlertDialog(
         title = title,
         text = text,
         properties = properties,
+        visible = visible,
     )
 }
 
@@ -233,30 +253,88 @@ fun CampusSegmentedTabs(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     tabStyle: Boolean = false,
+    input: CampusTabInput = rememberCampusTabInput(),
+    tabTestTags: List<String> = emptyList(),
 ) {
     if (tabs.isEmpty()) return
     val selected = selectedIndex.coerceIn(0, tabs.lastIndex)
     if (tabStyle) {
-        GlassTabRow(selectedTabIndex = selected, modifier = modifier) {
+        GlassTabRow(selectedTabIndex = selected, modifier = modifier, input = input) {
             tabs.forEachIndexed { index, label ->
+                val tag = tabTestTags.getOrNull(index)
                 GlassTab(
                     selected = index == selected,
                     enabled = enabled,
                     onClick = { onSelect(index) },
-                    text = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = if (tag != null) Modifier.testTag(tag) else Modifier,
+                    text = {
+                        Text(
+                            text = label,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
+                    },
                 )
             }
         }
     } else {
-        GlassSingleChoiceSegmentedButtonRow(modifier = modifier) {
+        val segmentDefaults = SegmentedButtonDefaults.colors()
+        val layout = rememberCampusTabLayout()
+        val labelHeights = remember { mutableStateMapOf<Int, Int>() }
+        val contentPadding = SegmentedButtonDefaults.ContentPadding
+        val selectionColor = glassSurfaceColor(
+            if (enabled) segmentDefaults.activeContainerColor else segmentDefaults.disabledActiveContainerColor,
+        )
+        val colors = segmentDefaults.copy(
+            activeContainerColor = Color.Transparent,
+            inactiveContainerColor = Color.Transparent,
+            disabledActiveContainerColor = Color.Transparent,
+            disabledInactiveContainerColor = Color.Transparent,
+        )
+        val rowModifier = modifier
+            .campusTabInput(input)
+            .campusTabLayout(layout)
+            .campusTabCapsule(
+                selectedIndex = selected,
+                count = tabs.size,
+                color = selectionColor,
+                input = input,
+                shape = RectangleShape,
+                trackShape = SegmentedButtonDefaults.baseShape,
+                slotBounds = { index, _, density, _ ->
+                    layout.bounds(index)?.let { bounds ->
+                        val maxLabelHeight = tabs.indices.maxOfOrNull { labelHeights[it] ?: 0 } ?: 0
+                        val visualHeight = with(density) {
+                            val contentHeight = maxOf(maxLabelHeight, SegmentedButtonDefaults.IconSize.roundToPx())
+                            val paddedHeight = contentHeight + contentPadding.calculateTopPadding().roundToPx() +
+                                contentPadding.calculateBottomPadding().roundToPx()
+                            maxOf(ButtonDefaults.MinHeight.roundToPx(), paddedHeight)
+                        }
+                        centeredTabSurface(bounds, visualHeight)
+                    }
+                },
+            )
+        GlassSingleChoiceSegmentedButtonRow(modifier = rowModifier) {
             tabs.forEachIndexed { index, label ->
+                val tag = tabTestTags.getOrNull(index)
                 GlassSegmentedButton(
                     selected = index == selected,
                     enabled = enabled,
                     onClick = { onSelect(index) },
                     shape = SegmentedButtonDefaults.itemShape(index, tabs.size),
+                    modifier = Modifier.campusTabSlot(layout, index).let {
+                        if (tag != null) it.testTag(tag) else it
+                    },
+                    colors = colors,
                 ) {
-                    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        label,
+                        modifier = Modifier.onSizeChanged { labelHeights[index] = it.height },
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }

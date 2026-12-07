@@ -41,7 +41,9 @@ import com.upcpocket.app.data.power.PowerCampus
 import com.upcpocket.app.data.power.PowerCampusEntries
 import com.upcpocket.app.data.power.PowerCampusPreference
 import com.upcpocket.app.data.power.PowerCampusPreferenceProvider
+import com.upcpocket.app.plugin.ui.LocalPluginPageActive
 import com.upcpocket.app.power.PowerService
+import com.upcpocket.app.ui.components.campusTitleFocus
 import com.upcpocket.app.ui.components.CampusFilterChip
 import com.upcpocket.app.ui.components.GlassCard
 
@@ -90,7 +92,12 @@ fun ElectricityScreen(
         containerColor = com.upcpocket.app.ui.theme.appScaffoldContainerColor(),
         topBar = {
             com.upcpocket.app.ui.components.CampusTopAppBar(
-                title = { Text("电费") },
+                title = {
+                    Text(
+                        "电费",
+                        modifier = Modifier.campusTitleFocus(active = LocalPluginPageActive.current),
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -138,10 +145,6 @@ private fun TangdaowanEntryCard(onOpenTangdaowan: () -> Unit) {
     GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("唐岛湾校区", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "楼号与房间号 · 无需登录",
-                style = MaterialTheme.typography.bodySmall,
-            )
             com.upcpocket.app.ui.components.CampusButton(
                 onClick = onOpenTangdaowan,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -155,10 +158,6 @@ private fun GuzhenkouCard(onOpenSchoolPage: () -> Unit) {
     GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("古镇口校区", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "使用学校页面查询",
-                style = MaterialTheme.typography.bodySmall,
-            )
             com.upcpocket.app.ui.components.CampusOutlinedButton(
                 onClick = onOpenSchoolPage,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),

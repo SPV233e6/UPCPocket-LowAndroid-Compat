@@ -16,6 +16,10 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import com.upcpocket.app.ui.components.CampusRetainedSheet
+import com.upcpocket.app.ui.components.CampusSheetOrigin
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -59,44 +63,66 @@ fun AgendaEditorHost(
     todoStore: TodoStore,
     personalScheduleStore: PersonalScheduleStore,
     request: AgendaEditorRequest?,
+    origin: CampusSheetOrigin? = null,
     onDismiss: () -> Unit,
 ) {
-    when (val active = request) {
-        null -> Unit
+    val generation = rememberSaveable(AgendaRequestIdentity(request)) { java.util.UUID.randomUUID().toString() }
+    val currentRequest by rememberUpdatedState(request)
+    val currentGeneration by rememberUpdatedState(generation)
+    val currentDismiss by rememberUpdatedState(onDismiss)
+    val content: @Composable (Pair<AgendaEditorRequest, String>, Boolean) -> Unit = { entry, visible ->
+        val (active, openingGeneration) = entry
+        val dismissActive = {
+            if (currentRequest === active && currentGeneration == openingGeneration) currentDismiss()
+        }
+        key(openingGeneration) {
+            when (active) {
+                is AgendaEditorRequest.Add -> {
+                    var type by rememberSaveable(active) { mutableStateOf<AgendaEntryType?>(null) }
+                    when (type) {
+                        null -> AgendaTypeSheet(
+                            onTodo = { type = AgendaEntryType.TODO },
+                            onSchedule = { type = AgendaEntryType.SCHEDULE },
+                            onDismiss = dismissActive,
+                            visible = visible,
+                        )
 
-        is AgendaEditorRequest.Add -> {
-            var type by rememberSaveable(active) { mutableStateOf<AgendaEntryType?>(null) }
-            when (type) {
-                null -> AgendaTypeSheet(
-                    onTodo = { type = AgendaEntryType.TODO },
-                    onSchedule = { type = AgendaEntryType.SCHEDULE },
-                    onDismiss = onDismiss,
-                )
+                        AgendaEntryType.TODO -> TodoEditorSheet(
+                            store = todoStore,
+                            initialTask = null,
+                            onDismiss = dismissActive,
+                            visible = visible,
+                            initialDueAt = defaultTodoDueAt(active.date, active.zone),
+                        )
 
-                AgendaEntryType.TODO -> TodoEditorSheet(
-                    store = todoStore,
-                    initialTask = null,
-                    onDismiss = onDismiss,
-                    initialDueAt = defaultTodoDueAt(active.date, active.zone),
-                )
+                        AgendaEntryType.SCHEDULE -> PersonalScheduleEditorSheet(
+                            store = personalScheduleStore,
+                            initial = null,
+                            initialDate = active.date,
+                            onDismiss = dismissActive,
+                            visible = visible,
+                        )
+                    }
+                }
 
-                AgendaEntryType.SCHEDULE -> PersonalScheduleEditorSheet(
-                    store = personalScheduleStore,
-                    initial = null,
-                    initialDate = active.date,
-                    onDismiss = onDismiss,
-                )
+                is AgendaEditorRequest.EditSchedule -> key(active.id) {
+                    ScheduleEditorLoader(
+                        store = personalScheduleStore,
+                        id = active.id,
+                        onDismiss = dismissActive,
+                        visible = visible,
+                    )
+                }
             }
         }
-
-        is AgendaEditorRequest.EditSchedule -> key(active.id) {
-            ScheduleEditorLoader(
-                store = personalScheduleStore,
-                id = active.id,
-                onDismiss = onDismiss,
-            )
-        }
     }
+    val value = request?.let { it to generation }
+    CampusRetainedSheet(value, origin, content)
+}
+
+private class AgendaRequestIdentity(private val request: AgendaEditorRequest?) {
+    override fun equals(other: Any?): Boolean = other is AgendaRequestIdentity && request === other.request
+    override fun hashCode(): Int = System.identityHashCode(request)
 }
 
 private enum class AgendaEntryType {
@@ -107,6 +133,7 @@ private enum class AgendaEntryType {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AgendaTypeSheet(
+    visible: Boolean,
     onTodo: () -> Unit,
     onSchedule: () -> Unit,
     onDismiss: () -> Unit,
@@ -114,8 +141,10 @@ private fun AgendaTypeSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        skipPartiallyExpanded = true,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
@@ -126,11 +155,6 @@ private fun AgendaTypeSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("新建", style = MaterialTheme.typography.titleLarge)
-            Text(
-                "选择本机条目类型。日程按上海时间记录。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             CampusButton(
                 onClick = onTodo,
                 modifier = Modifier.fillMaxWidth().testTag("agenda_type_todo"),
@@ -163,6 +187,7 @@ private sealed interface ScheduleEditorLoad {
 
 @Composable
 private fun ScheduleEditorLoader(
+    visible: Boolean,
     store: PersonalScheduleStore,
     id: String,
     onDismiss: () -> Unit,
@@ -173,7 +198,9 @@ private fun ScheduleEditorLoader(
         store,
         id,
         readGeneration,
+        visible,
     ) {
+        if (!visible) return@produceState
         value = ScheduleEditorLoad.Loading
         value = try {
             store.byId(id)?.let { ScheduleEditorLoad.Ready(it) } ?: ScheduleEditorLoad.Missing
@@ -186,22 +213,26 @@ private fun ScheduleEditorLoader(
 
     when (val state = load) {
         ScheduleEditorLoad.Loading -> AgendaNoticeSheet(
+            visible = visible,
             message = "正在读取日程",
             onDismiss = onDismiss,
         )
 
         ScheduleEditorLoad.Missing -> AgendaNoticeSheet(
+            visible = visible,
             message = "日程已不存在。",
             onDismiss = onDismiss,
         )
 
         ScheduleEditorLoad.Failed -> AgendaNoticeSheet(
+            visible = visible,
             message = "日程读取失败。",
             onDismiss = onDismiss,
             onRetry = { readGeneration++ },
         )
 
         is ScheduleEditorLoad.Ready -> PersonalScheduleEditorSheet(
+            visible = visible,
             store = store,
             initial = state.schedule,
             initialDate = PersonalScheduleTime.shanghaiDate(state.schedule.startAt),
@@ -213,14 +244,17 @@ private fun ScheduleEditorLoader(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AgendaNoticeSheet(
+    visible: Boolean,
     message: String,
     onDismiss: () -> Unit,
     onRetry: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        skipPartiallyExpanded = true,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {

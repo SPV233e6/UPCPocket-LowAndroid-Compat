@@ -43,7 +43,6 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import com.upcpocket.app.ui.components.GlassDropdownMenu as DropdownMenu
@@ -71,6 +70,7 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -105,6 +105,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.upcpocket.app.account.api.blocksPersonalSessions
+import com.upcpocket.app.ui.components.CampusRetainedWindow
 import com.upcpocket.app.data.library.LIBSEAT_NOW_START_IDS
 import com.upcpocket.app.data.library.LibraryBuilding
 import com.upcpocket.app.data.library.LibraryCaptchaRequiredException
@@ -808,10 +809,11 @@ internal fun LibrarySeatDetailPage(
     }
 
     // 起止时间输入：系统风格 TimePicker，明确 HH:mm，不猜半小时规则。
-    if (pickingBegin) {
+    CampusRetainedWindow(state.timeBegin.orEmpty().takeIf { pickingBegin }) { initial, visible ->
         TimePickDialog(
+            visible = visible,
             title = "选择开始",
-            initial = state.timeBegin,
+            initial = initial,
             onDismiss = { pickingBegin = false },
             onConfirm = { text ->
                 vm.setTimeBegin(text)
@@ -819,10 +821,11 @@ internal fun LibrarySeatDetailPage(
             },
         )
     }
-    if (pickingFinish) {
+    CampusRetainedWindow(state.timeFinish.orEmpty().takeIf { pickingFinish }) { initial, visible ->
         TimePickDialog(
+            visible = visible,
             title = "选择结束",
-            initial = state.timeFinish,
+            initial = initial,
             onDismiss = { pickingFinish = false },
             onConfirm = { text ->
                 vm.setTimeFinish(text)
@@ -831,48 +834,66 @@ internal fun LibrarySeatDetailPage(
         )
     }
 
-    if (state.showTimeDialog && seat != null && !timeMode) {
-        SeatTimeSheet(state, vm, room, seat)
-    }
-
-    if (state.showConfirm) {
-        val confirmSeat = if (timeMode) state.timeSelectedSeat else seat
-        val confirmStart = if (timeMode) state.timeStart else state.start
-        val confirmEnd = if (timeMode) state.timeStop else state.end
-        if (confirmSeat != null) {
-            com.upcpocket.app.ui.components.CampusAlertDialog(
-                onDismissRequest = vm::dismissConfirm,
-                title = { Text("确认预约") },
-                text = {
-                    val expiredLine = if (!timeMode && vm.seatTimeExpired(clockNow)) {
-                        "所选时段已过期，请重新选择\n\n"
-                    } else {
-                        ""
-                    }
-                    Text(
-                        "${room?.name.orEmpty()} · ${confirmSeat.name}\n" +
-                            "${state.date.orEmpty()} ${confirmStart?.value.orEmpty()}–${confirmEnd?.value.orEmpty()}" +
-                            (durationText(confirmStart, confirmEnd)?.let { " · $it" } ?: "") + "\n\n" +
-                            expiredLine +
-                            "提交后以学校结果为准。",
-                    )
-                },
-                confirmButton = {
-                    com.upcpocket.app.ui.components.CampusTextButton(
-                        enabled = if (timeMode) {
-                            state.hiddenLoaded && !state.hiddenBusy && state.hiddenError == null &&
-                                state.canConfirmTimeReservation()
-                        } else vm.canConfirmSeatReservation(clockNow),
-                        onClick = if (timeMode) vm::confirmTimeReservation else vm::confirmReservation,
-                    ) { Text("确认预约") }
-                },
-                dismissButton = { com.upcpocket.app.ui.components.CampusTextButton(onClick = vm::dismissConfirm) { Text("取消") } },
-            )
+    key(buildingKey, roomKey, state.date) {
+        CampusRetainedWindow(
+            if (state.showTimeDialog && seat != null && !timeMode) state else null,
+        ) { snapshot, visible ->
+            snapshot.seat?.let { SeatTimeSheet(snapshot, vm, snapshot.room, it, visible) }
         }
     }
 
-    if (state.showHiddenSheet) {
-        HiddenSeatsSheet(state = state, vm = vm)
+    key(buildingKey, roomKey, state.date) {
+        CampusRetainedWindow(
+            if (state.showConfirm) state else null,
+        ) { snapshot, visible ->
+            val timeMode = snapshot.seatMode == RoomSeatMode.TIME
+            val seat = snapshot.seat
+            val room = snapshot.room
+            val confirmSeat = if (timeMode) snapshot.timeSelectedSeat else seat
+            val confirmStart = if (timeMode) snapshot.timeStart else snapshot.start
+            val confirmEnd = if (timeMode) snapshot.timeStop else snapshot.end
+            if (confirmSeat != null) {
+                com.upcpocket.app.ui.components.CampusAlertDialog(
+                    visible = visible,
+                    onDismissRequest = vm::dismissConfirm,
+                    title = { Text("确认预约") },
+                    text = {
+                        val expiredLine = if (!timeMode && vm.seatTimeExpired(clockNow)) {
+                            "所选时段已过期，请重新选择\n\n"
+                        } else {
+                            ""
+                        }
+                        Text(
+                            "${room?.name.orEmpty()} · ${confirmSeat.name}\n" +
+                                "${snapshot.date.orEmpty()} ${confirmStart?.value.orEmpty()}–${confirmEnd?.value.orEmpty()}" +
+                                (durationText(confirmStart, confirmEnd)?.let { " · $it" } ?: "") + "\n\n" +
+                                expiredLine +
+                                "提交后以学校结果为准。",
+                        )
+                    },
+                    confirmButton = {
+                        com.upcpocket.app.ui.components.CampusTextButton(
+                            enabled = if (timeMode) {
+                                state.hiddenLoaded && !state.hiddenBusy && state.hiddenError == null &&
+                                    state.canConfirmTimeReservation()
+                            } else vm.canConfirmSeatReservation(clockNow),
+                            onClick = {
+                                if (visible) {
+                                    if (timeMode) vm.confirmTimeReservation() else vm.confirmReservation()
+                                }
+                            },
+                        ) { Text("确认预约") }
+                    },
+                    dismissButton = { com.upcpocket.app.ui.components.CampusTextButton(onClick = vm::dismissConfirm) { Text("取消") } },
+                )
+            }
+        }
+
+    }
+    key(buildingKey, roomKey) {
+        CampusRetainedWindow(state.takeIf { it.showHiddenSheet }) { snapshot, visible ->
+            HiddenSeatsSheet(state = snapshot, vm = vm, visible = visible)
+        }
     }
 }
 
@@ -1007,14 +1028,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.seatModeContent(
             }
         }
     }
-    item(contentType = "seat_help") {
-        Text(
-            if (showMap) "点可用位置选择；长按座位可隐藏；双指缩放或拖动查看，复位返回概览。"
-            else "按座号排序；点可用座位选择，更多操作可隐藏。",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 @Composable
@@ -1148,6 +1161,7 @@ private fun LibrarySeatListTile(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TimePickDialog(
+    visible: Boolean,
     title: String,
     initial: String?,
     onDismiss: () -> Unit,
@@ -1160,6 +1174,7 @@ private fun TimePickDialog(
         is24Hour = true,
     )
     com.upcpocket.app.ui.components.CampusAlertDialog(
+        visible = visible,
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { TimePicker(state = picker) },
@@ -1517,9 +1532,11 @@ internal fun SeatCandidateRow(
 private fun HiddenSeatsSheet(
     state: LibrarySeatViewModel.UiState,
     vm: LibrarySeatViewModel,
+    visible: Boolean,
 ) {
     HiddenSeatManagementSheet(
         entries = state.hiddenEntries,
+        visible = visible,
         onClose = vm::closeHiddenSheet,
         onRestore = vm::restoreHidden,
         onRestoreAll = vm::restoreAllHidden,
@@ -1539,9 +1556,12 @@ internal fun HiddenSeatManagementSheet(
     loaded: Boolean = true,
     error: String? = null,
     onRetry: () -> Unit = {},
+    visible: Boolean = true,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
+        visible = visible,
+        skipPartiallyExpanded = true,
         onDismissRequest = onClose,
         sheetState = sheetState,
     ) {
@@ -1550,11 +1570,6 @@ internal fun HiddenSeatManagementSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("隐藏的座位（${entries.size}）", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "只在本机隐藏，不影响学校状态。",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             if (busy) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -1611,9 +1626,12 @@ private fun SeatTimeSheet(
     vm: LibrarySeatViewModel,
     room: LibraryRoom?,
     seat: LibrarySeat,
+    visible: Boolean,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
+        visible = visible,
+        skipPartiallyExpanded = true,
         onDismissRequest = vm::closeTimeDialog,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1629,11 +1647,13 @@ private fun SeatTimeSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                (room?.maxDurationLabel?.let { "$it；" } ?: "") + "结束时间由学校返回。",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            room?.maxDurationLabel?.let { maxDuration ->
+                Text(
+                    maxDuration,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text("开始时间", style = MaterialTheme.typography.labelLarge)
             if (state.startTimes.isEmpty()) {
                 Text("当天没有可预约时间。", color = MaterialTheme.colorScheme.error)

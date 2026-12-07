@@ -1,5 +1,8 @@
 package com.upcpocket.app.ui.settings
 
+import com.upcpocket.app.ui.components.CampusRetainedWindow
+import com.upcpocket.app.ui.components.CampusTextButton
+import com.upcpocket.app.ui.components.CampusOutlinedButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,9 +42,7 @@ import com.upcpocket.app.data.prefs.HomeAnniversarySettings
 import com.upcpocket.app.ui.components.CampusButton
 import com.upcpocket.app.ui.components.CampusFilterChip
 import com.upcpocket.app.ui.components.CampusIconButton
-import com.upcpocket.app.ui.components.CampusOutlinedButton
 import com.upcpocket.app.ui.components.CampusSwitch
-import com.upcpocket.app.ui.components.CampusTextButton
 import com.upcpocket.app.ui.components.CampusTopAppBar
 import com.upcpocket.app.ui.components.GlassCard
 import com.upcpocket.app.ui.components.GlassDatePicker
@@ -63,11 +64,6 @@ private val ANNIVERSARY_DATE_FORMATTER: DateTimeFormatter =
 private fun HomeAnniversaryMode.label(): String = when (this) {
     HomeAnniversaryMode.COUNT_UP -> "正计时"
     HomeAnniversaryMode.COUNT_DOWN -> "倒计时"
-}
-
-private fun HomeAnniversaryMode.description(): String = when (this) {
-    HomeAnniversaryMode.COUNT_UP -> "起始日前显示还有几天开始，起始日为第 1 天。"
-    HomeAnniversaryMode.COUNT_DOWN -> "目标日前显示还有几天，目标日显示就是今天。"
 }
 
 private fun localDateOrNull(epochDay: Long): LocalDate? =
@@ -179,12 +175,6 @@ fun HomeAnniversaryScreen(
                 return@Column
             }
 
-            Text(
-                text = "按上海日期计算。设置保存在本机。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
             GlassCard(Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -244,11 +234,6 @@ fun HomeAnniversaryScreen(
                                 )
                             }
                         }
-                        Text(
-                            text = mode.description(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
 
                     Row(
@@ -263,20 +248,11 @@ fun HomeAnniversaryScreen(
                             .testTag("anniversary_visible"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(
+                        Text(
+                            text = "显示在首页",
+                            style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = "显示在首页",
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            Text(
-                                text = "关闭后保留标题、日期和计时方式。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        )
                         Spacer(Modifier.size(12.dp))
                         CampusSwitch(
                             checked = visible,
@@ -304,22 +280,15 @@ fun HomeAnniversaryScreen(
             ) {
                 Text(if (saving) "保存中" else "保存")
             }
-
-            if (title.trim().isEmpty() || selectedDate == null) {
-                Text(
-                    text = "填写标题并选择日期后可保存。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
     }
 
-    if (showDatePicker) {
+    CampusRetainedWindow(if (showDatePicker) Unit else null) { _, visible ->
         val pickerState = rememberDatePickerState(
             initialSelectedDateMillis = homeAnniversaryPickerMillis(selectedDate),
         )
         GlassDatePickerDialog(
+            visible = visible,
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 CampusTextButton(
