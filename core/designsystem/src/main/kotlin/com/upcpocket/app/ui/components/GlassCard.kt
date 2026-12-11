@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.upcpocket.app.designsystem.UiStyle
+import com.upcpocket.app.designsystem.usesGlassMaterials
 import com.upcpocket.app.ui.theme.LocalHasCustomBackground
 import com.upcpocket.app.ui.theme.LocalUiStyle
 import com.upcpocket.app.ui.theme.isDarkTheme
@@ -27,10 +28,14 @@ fun GlassCard(
         if (onClick != null) MutableInteractionSource() else null
     }
     val style = LocalUiStyle.current
-    val isGlass = style == UiStyle.LIQUID_GLASS
+    val isGlass = style.usesGlassMaterials
     val dark = isDarkTheme()
     val border = when (style) {
-        UiStyle.LIQUID_GLASS -> null
+        UiStyle.COMMA_GLASS -> null
+        UiStyle.LODY_GLASS -> BorderStroke(
+            0.5.dp,
+            if (dark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f),
+        )
         UiStyle.UPC -> BorderStroke(
             0.5.dp,
             if (dark) Color.White.copy(alpha = 0.11f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f),

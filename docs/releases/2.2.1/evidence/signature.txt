@@ -1,0 +1,4 @@
+Signer #1 certificate DN: CN=UPC Pocket Personal Android 10
+Signer #1 certificate SHA-256 digest: ced40f45163b767e507ed60da4bb3232a4745e32fadfa4fec4f0747c4ee405c3
+Signer #1 certificate SHA-1 digest: e8e43443338f5ffa0a888b72806948546239c863
+Signer #1 certificate MD5 digest: 3c5d49a94f1fcdb7f03453a59f872801

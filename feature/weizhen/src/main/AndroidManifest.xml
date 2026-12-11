@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name="com.upcpocket.app.weizhen.WeizhenCompatActivity"
+            android:process=":weizhen_web" android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>

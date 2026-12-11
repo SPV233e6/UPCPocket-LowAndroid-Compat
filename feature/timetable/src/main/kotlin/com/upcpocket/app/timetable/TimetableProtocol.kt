@@ -1,6 +1,9 @@
 package com.upcpocket.app.timetable
 
 import com.upcpocket.app.platform.diagnostics.DiagnosticDetail
+import com.upcpocket.core.schedule.TimetableDates
+import com.upcpocket.core.schedule.TimetablePeriods
+import com.upcpocket.core.schedule.TimetableTeachingWeeks
 import java.time.LocalDate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -38,10 +41,7 @@ object TimetableProtocol {
     const val MAX_PERIOD = 14
     private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
     private val TERM_LABELS = mapOf("1" to "秋季", "2" to "春季", "3" to "夏季")
-    private val DATE = Regex("^\\d{4}-\\d{1,2}-\\d{1,2}$")
     private val CELL_KEY = Regex("^c_(\\d{1,2})$")
-    private val WEEK_TOKEN = Regex("\\d{1,2}")
-    private val WEEK_RANGE = Regex("^(\\d{1,2})\\s*[-~—－]\\s*(\\d{1,2})$")
 
     fun parseIndex(raw: String): TimetableIndex = parseIndex(decode(raw))
 
@@ -223,8 +223,7 @@ object TimetableProtocol {
             "get-datatmp.d.weekdays",
             DiagnosticDetail.WEEK_PARSE_DATES,
         )
-        val expectedStart = term.startDay.plusDays((week - 1).toLong() * 7)
-        if (dates.first() != expectedStart) {
+        if (!TimetableDates.startsOnTeachingWeek(dates.first().toEpochDay(), term.startDay.toEpochDay(), week)) {
             // 没有该用户或官方协议证据支持“相邻周可接受”。日期与请求周不一致
             // 时明确失败，避免把 N±1 周数据按 N 周缓存成成功。
             throw TimetableParseException(
@@ -300,20 +299,20 @@ object TimetableProtocol {
                             DiagnosticDetail.WEEK_PARSE_LESS_ARR,
                         )
                     }
-                    if (sourcePeriods.any { it !in 1..MAX_PERIOD }) {
-                        throw TimetableParseException(
+                    val groups = TimetablePeriods.consecutiveRanges(sourcePeriods)
+                        ?: throw TimetableParseException(
                             TimetableErrorCode.SCHEMA_CHANGED,
                             DiagnosticDetail.WEEK_PARSE_PERIOD_RANGE,
                         )
-                    }
+                    val periodCount = groups.sumOf { it.last - it.first + 1 }
+                    val firstPeriod = groups.first().first
                     if (rawPeriods.any(::isDecimalForm)) {
                         compatibility += TimetableCompatibility.INTEGRAL_FLOAT_ACCEPTED
                     }
-                    val periods = sourcePeriods.distinct().sorted()
-                    if (periods.size != sourcePeriods.size) {
+                    if (periodCount != sourcePeriods.size) {
                         compatibility += TimetableCompatibility.DUPLICATE_PERIODS_DEDUPED
                     }
-                    if (cellStart != periods.min()) {
+                    if (cellStart != firstPeriod) {
                         compatibility += TimetableCompatibility.CELL_START_IGNORED
                     }
 
@@ -343,27 +342,26 @@ object TimetableProtocol {
                     val rawTotalLength = entry["totalLength"]
                     val totalLength = optionalInt(rawTotalLength)
                     if (rawTotalLength != null && rawTotalLength !is JsonNull &&
-                        (totalLength == null || totalLength != periods.size)
+                        (totalLength == null || totalLength != periodCount)
                     ) {
                         compatibility += TimetableCompatibility.TOTAL_LENGTH_IGNORED
                     }
                     val rawOrder = entry["order"]
                     val order = optionalInt(rawOrder)
                     if (rawOrder != null && rawOrder !is JsonNull &&
-                        (order == null || order != periods.min())
+                        (order == null || order != firstPeriod)
                     ) {
                         compatibility += TimetableCompatibility.ORDER_IGNORED
                     }
 
-                    val groups = consecutiveGroups(periods)
                     val split = groups.size > 1
-                    groups.forEach { (start, end) ->
+                    groups.forEach { range ->
                         meetings += TimetableMeeting(
                             courseName = name,
                             weekday = weekday,
-                            startPeriod = start,
-                            endPeriod = end,
-                            periods = (start..end).toList(),
+                            startPeriod = range.first,
+                            endPeriod = range.last,
+                            periods = range.toList(),
                             sourcePeriods = sourcePeriods,
                             weeks = weeks,
                             weekLabel = weekLabel,
@@ -488,16 +486,10 @@ object TimetableProtocol {
 
     private fun date(value: JsonElement?, what: String, detail: DiagnosticDetail): LocalDate {
         val raw = requiredText(value, what, detail)
-        if (!DATE.matches(raw)) {
-            throw TimetableParseException(TimetableErrorCode.SCHEMA_CHANGED, detail)
-        }
+        val parts = TimetableDates.parseDateParts(asciiDigits(raw))
+            ?: throw TimetableParseException(TimetableErrorCode.SCHEMA_CHANGED, detail)
         return try {
-            val parts = raw.split("-")
-            LocalDate.of(
-                parts[0].toInt(),
-                parts[1].toInt(),
-                parts[2].toInt(),
-            )
+            LocalDate.of(parts.year, parts.month, parts.day)
         } catch (_: Exception) {
             throw TimetableParseException(TimetableErrorCode.SCHEMA_CHANGED, detail)
         }
@@ -515,7 +507,7 @@ object TimetableProtocol {
         val dates = values.mapIndexed { index, element ->
             date(element, "$what[$index]", detail)
         }
-        if (dates.zipWithNext().any { (a, b) -> a.plusDays(1) != b }) {
+        if (!TimetableDates.isConsecutiveWeek(dates.map(LocalDate::toEpochDay))) {
             throw TimetableParseException(TimetableErrorCode.SCHEMA_CHANGED, detail)
         }
         return dates
@@ -530,6 +522,10 @@ object TimetableProtocol {
         }
     }
 
+    private fun asciiDigits(value: String): String = buildString(value.length) {
+        value.forEach { char -> append(char.digitToIntOrNull()?.digitToChar() ?: char) }
+    }
+
     /**
      * Tolerant week label: comma/Chinese comma/space separated numbers and
      * ranges such as `1-16`, `1~16`. Returns null when the label cannot be
@@ -540,38 +536,7 @@ object TimetableProtocol {
         val tokens = raw.trim()
             .split(Regex("[,，、;；\\s]+"))
             .filter { it.isNotBlank() }
-        if (tokens.isEmpty()) return null
-        val numbers = linkedSetOf<Int>()
-        tokens.forEach { original ->
-            val token = original.removeSuffix("周").trim()
-            if (token.isEmpty()) return null
-            val range = WEEK_RANGE.matchEntire(token)
-            if (range != null) {
-                val start = range.groupValues[1].toIntOrNull() ?: return null
-                val end = range.groupValues[2].toIntOrNull() ?: return null
-                if (start > end) return null
-                (start..end).forEach { if (it in 1..totalWeeks) numbers += it }
-            } else if (WEEK_TOKEN.matches(token)) {
-                val value = token.toIntOrNull() ?: return null
-                if (value in 1..totalWeeks) numbers += value
-            } else {
-                return null
-            }
-        }
-        return numbers.sorted()
-    }
-
-    private fun consecutiveGroups(periods: List<Int>): List<Pair<Int, Int>> {
-        val ordered = periods.distinct().sorted()
-        val groups = mutableListOf<Pair<Int, Int>>()
-        ordered.forEach { period ->
-            val last = groups.lastOrNull()
-            if (last == null || period != last.second + 1) {
-                groups += period to period
-            } else {
-                groups[groups.lastIndex] = last.first to period
-            }
-        }
-        return groups
+        val normalized = tokens.map { asciiDigits(it.removeSuffix("周").trim()) }
+        return TimetableTeachingWeeks.expand(normalized, totalWeeks)
     }
 }

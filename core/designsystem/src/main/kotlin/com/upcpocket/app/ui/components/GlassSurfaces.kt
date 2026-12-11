@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
@@ -24,13 +23,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
@@ -39,11 +36,15 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.lens
 import com.upcpocket.app.designsystem.DEFAULT_CUSTOM_BACKGROUND_OPACITY
 import com.upcpocket.app.designsystem.UiStyle
+import com.upcpocket.app.designsystem.usesGlassMaterials
+import com.upcpocket.app.designsystem.usesLodyGlass
 import com.upcpocket.app.designsystem.sanitizeCustomBackgroundOpacity
+import com.upcpocket.app.ui.components.lody.LocalLodyGlassPage
+import com.upcpocket.app.ui.components.lody.LocalLodyWallpaper
+import com.upcpocket.app.ui.components.lody.lodyWallpaperSource
+import com.upcpocket.app.ui.components.lody.rememberLodyWallpaper
 import com.upcpocket.app.ui.theme.LocalHasCustomBackground
 import com.upcpocket.app.ui.theme.LocalUiStyle
 
@@ -54,7 +55,7 @@ private val LocalGlassSource = compositionLocalOf<GlassSource?> { null }
 /**
  * 宿主共享背景与玻璃采样层。
  *
- * 采样层只包含主题光源与可选自定义背景图，不录制页面内容或交互控件。
+ * 液态玻璃采样实际主题背景或自定义图片，不录制页面内容或交互控件。
  */
 @Composable
 fun GlassEnvironment(
@@ -62,33 +63,17 @@ fun GlassEnvironment(
     backgroundOpacity: Float = DEFAULT_CUSTOM_BACKGROUND_OPACITY,
     content: @Composable () -> Unit,
 ) {
-    val glass = LocalUiStyle.current == UiStyle.LIQUID_GLASS
+    val glass = LocalUiStyle.current.usesGlassMaterials
+    val lodyGlass = LocalUiStyle.current.usesLodyGlass
+    val comma = LocalUiStyle.current == UiStyle.COMMA_GLASS
     val hasCustomBackground = backgroundImage != null
     val sheets = remember { GlassSheetVisibility() }
     val source = if (glass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val scheme = MaterialTheme.colorScheme
-        val dark = scheme.surface.luminance() < 0.5f
-        val brush = remember(scheme, dark, hasCustomBackground) {
-            val primaryAlpha = if (hasCustomBackground) {
-                if (dark) 0.08f else 0.12f
-            } else {
-                if (dark) 0.17f else 0.26f
-            }
-            val tertiaryAlpha = if (hasCustomBackground) {
-                if (dark) 0.06f else 0.09f
-            } else {
-                if (dark) 0.13f else 0.20f
-            }
-            Brush.linearGradient(
-                0f to scheme.primary.copy(alpha = primaryAlpha),
-                0.54f to Color.Transparent,
-                1f to scheme.tertiary.copy(alpha = tertiaryAlpha),
-            )
-        }
-        val backdrop = rememberLayerBackdrop(onDraw = remember(brush) { { drawRect(brush) } })
+        val backdrop = rememberLayerBackdrop()
         val owner = LocalView.current
         remember(backdrop, owner) { GlassSource(backdrop, owner) }
     } else null
+    val lodyWallpaper = rememberLodyWallpaper(active = lodyGlass && hasCustomBackground)
 
     val backdrop = source?.backdrop
     val clampedOpacity = sanitizeCustomBackgroundOpacity(backgroundOpacity)
@@ -97,7 +82,9 @@ fun GlassEnvironment(
         Box(
             Modifier.matchParentSize().then(
                 if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier,
-            ),
+            ).then(
+                if (comma && !hasCustomBackground) Modifier.glassBackground() else Modifier,
+            ).lodyWallpaperSource(lodyWallpaper),
         ) {
             if (backgroundImage != null) {
                 Image(
@@ -114,12 +101,14 @@ fun GlassEnvironment(
             LocalHasCustomBackground provides hasCustomBackground,
             LocalGlassSource provides source,
             LocalGlassSheetVisibility provides sheets,
+            LocalLodyWallpaper provides lodyWallpaper,
+            LocalLodyGlassPage provides MaterialTheme.colorScheme.surface,
             content = content,
         )
     }
 }
 
-/** The same-window backdrop contains only the static theme gradient, never page content. */
+/** Same-window background only: records the displayed theme background. */
 @Composable
 fun glassThemeBackdrop(): Backdrop? {
     val source = LocalGlassSource.current
@@ -149,29 +138,14 @@ private fun Modifier.glassPane(
     optical: Boolean,
     border: BorderStroke?,
 ): Modifier {
-    if (LocalUiStyle.current != UiStyle.LIQUID_GLASS || color.alpha == 0f) {
+    if (!LocalUiStyle.current.usesGlassMaterials || color.alpha == 0f) {
         return background(color, shape).then(if (border != null) Modifier.border(border, shape) else Modifier)
     }
 
     val source = LocalGlassSource.current
     val view = LocalView.current
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val glassFill = if (optical && source != null && source.owner === view && shape is RoundedCornerShape) {
-        drawBackdrop(
-            backdrop = source.backdrop,
-            shape = { shape },
-            effects = { lens(8.dp.toPx(), 12.dp.toPx(), depthEffect = false) },
-            highlight = null,
-            shadow = null,
-            innerShadow = null,
-            onDrawSurface = {
-                drawRect(color.copy(alpha = color.alpha * if (dark) 0.16f else 0.22f))
-            },
-        )
-    } else {
-        background(glassSurfaceColor(color), shape)
-    }
-    return glassFill.glassHighlight(shape).border(border ?: glassBorder(), shape)
+    return commaGlassPane(shape, color, source?.takeIf { optical && it.owner === view }?.backdrop)
+        .then(if (border != null) Modifier.border(border, shape) else Modifier)
 }
 
 @Composable
@@ -216,7 +190,7 @@ fun GlassSurface(
     content: @Composable () -> Unit,
 ) {
     val glass = usesGlassSurface(shape, color)
-    val animated = LocalUiStyle.current == UiStyle.LIQUID_GLASS && enabled
+    val animated = LocalUiStyle.current.usesGlassMaterials && enabled
     val interactions = if (animated && interactionSource == null) {
         remember { MutableInteractionSource() }
     } else interactionSource
@@ -239,7 +213,7 @@ fun GlassSurface(
 
 @Composable
 private fun usesGlassSurface(shape: Shape, color: Color): Boolean =
-    LocalUiStyle.current == UiStyle.LIQUID_GLASS && shape != RectangleShape && color.alpha > 0f
+    LocalUiStyle.current.usesGlassMaterials && shape != RectangleShape && color.alpha > 0f
 
 @Composable
 fun GlassMaterialCard(
@@ -250,7 +224,7 @@ fun GlassMaterialCard(
     border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (LocalUiStyle.current != UiStyle.LIQUID_GLASS) {
+    if (!LocalUiStyle.current.usesGlassMaterials) {
         Card(modifier = modifier, shape = shape, colors = colors, elevation = elevation, border = border, content = content)
         return
     }
@@ -276,7 +250,7 @@ fun GlassMaterialCard(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (LocalUiStyle.current != UiStyle.LIQUID_GLASS) {
+    if (!LocalUiStyle.current.usesGlassMaterials) {
         Card(
             onClick = onClick, modifier = modifier, enabled = enabled, shape = shape, colors = colors,
             elevation = elevation, border = border, interactionSource = interactionSource, content = content,

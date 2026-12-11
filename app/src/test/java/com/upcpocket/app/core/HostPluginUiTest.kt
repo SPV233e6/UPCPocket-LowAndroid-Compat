@@ -230,6 +230,7 @@ class HostPluginUiTest {
                 "card.recharge",
                 "power.electricity",
                 "power.tangdaowan",
+                "power.guzhenkou",
                 "classroom.free",
                 "library.home",
                 "library.seat",
@@ -254,6 +255,8 @@ class HostPluginUiTest {
                 "floorplan.home",
                 "jwxt.home",
                 "curriculum.home",
+                "weizhen.todo",
+                "learning.assignments",
             ),
             AppGraph.ui.pages.map { it.routeId.value }.toSet(),
         )
@@ -262,7 +265,7 @@ class HostPluginUiTest {
                 it.pluginId.value in setOf(
                     "card", "power", "classroom", "library", "focus", "timetable", "grades", "todo",
                     "shiguang", "serviceportal", "campusmap", "directory", "floorplan", "jwxt",
-                    "curriculum",
+                    "curriculum", "weizhen", "learning",
                 )
             },
         )

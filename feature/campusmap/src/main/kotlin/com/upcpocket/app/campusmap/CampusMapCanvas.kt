@@ -1,5 +1,13 @@
 package com.upcpocket.app.campusmap
 
+import com.upcpocket.core.campus.CampusPublicLinks
+import com.upcpocket.app.designsystem.UiStyle
+import com.upcpocket.app.designsystem.usesLodyGlass
+import com.upcpocket.app.ui.components.commaGlassPane
+import com.upcpocket.app.ui.components.lody.LocalLodyBackdrop
+import com.upcpocket.app.ui.components.lody.lodyBackdropSource
+import com.upcpocket.app.ui.components.lody.lodyFloatingSurface
+import com.upcpocket.app.ui.theme.LocalUiStyle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -14,12 +22,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -279,7 +285,10 @@ internal fun CampusMapCanvas(
         camera = camera.copy(zoom = (camera.zoom * factor).coerceIn(MIN_MAP_ZOOM, MAX_MAP_ZOOM))
     }
 
-    Box(modifier.background(palette.ground).clipToBounds()) {
+    val lodyGlass = LocalUiStyle.current.usesLodyGlass
+    val mapBackdrop = if (lodyGlass) LocalLodyBackdrop.current else null
+    Box(modifier.clipToBounds()) {
+        Box(Modifier.fillMaxSize().lodyBackdropSource(mapBackdrop).background(palette.ground)) {
         Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             if (canvasSize != IntSize.Zero) drawBasemap(paths, Viewport(canvasSize, extent, camera), palette)
         }
@@ -467,35 +476,57 @@ internal fun CampusMapCanvas(
                 },
             )
         }
+        }
+        val commaGlass = LocalUiStyle.current == UiStyle.COMMA_GLASS
+        val compassShape = RoundedCornerShape(10.dp)
         Surface(
-            color = colors.surface.copy(alpha = 0.93f),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp),
+            color = if (commaGlass || lodyGlass) Color.Transparent else colors.surface.copy(alpha = 0.93f),
+            contentColor = colors.onSurface,
+            shape = compassShape,
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp)
+                .then(
+                    when {
+                        lodyGlass -> Modifier.lodyFloatingSurface(compassShape)
+                        commaGlass -> Modifier.background(colors.surface.copy(alpha = 0.80f), compassShape)
+                            .commaGlassPane(compassShape, colors.surface)
+                        else -> Modifier
+                    },
+                ),
         ) {
             CampusCompassIndicator(heading)
         }
         Column(
             Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 13.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(if (lodyGlass) 6.dp else 2.dp),
         ) {
-            FilledTonalIconButton(onClick = { changeZoom(1.5f) }, enabled = camera.zoom < MAX_MAP_ZOOM) {
+            MapFilledTonalIconButton(onClick = { changeZoom(1.5f) }, enabled = camera.zoom < MAX_MAP_ZOOM) {
                 Icon(Icons.Default.Add, contentDescription = "放大地图")
             }
-            FilledTonalIconButton(onClick = { changeZoom(1f / 1.5f) }, enabled = camera.zoom > MIN_MAP_ZOOM) {
+            MapFilledTonalIconButton(onClick = { changeZoom(1f / 1.5f) }, enabled = camera.zoom > MIN_MAP_ZOOM) {
                 Icon(Icons.Default.Remove, contentDescription = "缩小地图")
             }
-            FilledTonalIconButton(onClick = onLocate) {
+            MapFilledTonalIconButton(onClick = onLocate) {
                 Icon(Icons.Default.MyLocation, contentDescription = "定位并回到当前位置")
             }
         }
+        val attributionShape = RoundedCornerShape(8.dp)
         Surface(
-            color = colors.surface.copy(alpha = 0.91f),
-            shape = RoundedCornerShape(8.dp),
-            modifier = Modifier.align(Alignment.BottomStart).padding(9.dp),
+            color = if (commaGlass || lodyGlass) Color.Transparent else colors.surface.copy(alpha = 0.91f),
+            contentColor = colors.onSurface,
+            shape = attributionShape,
+            modifier = Modifier.align(Alignment.BottomStart).padding(9.dp)
+                .then(
+                    when {
+                        lodyGlass -> Modifier.lodyFloatingSurface(attributionShape)
+                        commaGlass -> Modifier.background(colors.surface.copy(alpha = 0.80f), attributionShape)
+                            .commaGlassPane(attributionShape, colors.surface)
+                        else -> Modifier
+                    },
+                ),
         ) {
-            TextButton(onClick = {
+            MapTextButton(onClick = {
                 try {
-                    uriHandler.openUri("https://www.openstreetmap.org/copyright")
+                    uriHandler.openUri(CampusPublicLinks.openStreetMapCopyright)
                 } catch (_: IllegalArgumentException) {
                     // Opening the source requires an installed browser.
                 }

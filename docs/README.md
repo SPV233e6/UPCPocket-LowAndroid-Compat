@@ -4,6 +4,7 @@
 
 | 版本 | 兼容版 | 开发与验收资料 |
 | --- | --- | --- |
+| 2.2.1 | 2.2.1-api28 / 67；发布状态以 Releases 为准 | [兼容方案与改动](releases/2.2.1/COMPAT.md) · [逐文件清单](releases/2.2.1/CHANGES.md) · [验收记录](releases/2.2.1/TESTING.md) · [证据](releases/2.2.1/evidence/) |
 | 2.2.0 | 2.2.0-api28 / 56；附件发布状态以 Releases 为准 | [兼容方案与初轮验收](releases/2.2.0/COMPAT.md) · [校园网追加验收](releases/2.2.0/CAMPUS.md) · [最终人工验收](releases/2.2.0/MANUAL.md) · [证据与检查脚本](releases/2.2.0/evidence/) |
 
 本目录仅索引当前工作树实际保留的版本资料。较早版本的开发文档按相应 Git 历史或发布归档查阅，不将本次测试结果复制为旧版本结论。这里的 `releases` 是开发文档目录，APK 附件仍由仓库 Releases 分发。

@@ -1,6 +1,7 @@
 package com.upcpocket.app.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -40,12 +41,17 @@ import com.upcpocket.app.account.api.SchoolAccountState
 import com.upcpocket.app.account.summaryText
 import com.upcpocket.app.data.prefs.PreferredCampus
 import com.upcpocket.app.data.prefs.TodoHostPlacement
+import com.upcpocket.app.designsystem.usesLodyGlass
 import com.upcpocket.app.plugin.ui.PluginSection
 import com.upcpocket.app.plugin.ui.PluginSectionHost
 import com.upcpocket.app.ui.components.CampusFilterChip
 import com.upcpocket.app.ui.components.GlassCard
 import com.upcpocket.app.ui.components.IconBadge
+import com.upcpocket.app.ui.components.LocalAdaptiveLayoutInfo
 import com.upcpocket.app.ui.components.SectionHeader
+import com.upcpocket.app.ui.components.lody.LodyGlassScaffold
+import com.upcpocket.app.ui.theme.LocalUiStyle
+import com.upcpocket.app.ui.components.adaptiveMaxWidth
 
 /**
  * 全应用唯一设置入口；不是每项功能唯一快捷入口（校园网页、学习统计仍有各自的快捷路径）。
@@ -72,7 +78,8 @@ fun SettingsScreen(
     onOpenOfficialWeb: () -> Unit,
     onOpenAbout: () -> Unit,
 ) {
-    Scaffold(
+    val lodyGlass = LocalUiStyle.current.usesLodyGlass
+    LodyGlassScaffold(
         containerColor = com.upcpocket.app.ui.theme.appScaffoldContainerColor(),
         topBar = {
             com.upcpocket.app.ui.components.CampusTopAppBar(
@@ -85,12 +92,23 @@ fun SettingsScreen(
             )
         },
     ) { padding ->
-        Column(
+        val adaptive = LocalAdaptiveLayoutInfo.current
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .then(if (lodyGlass) Modifier else Modifier.padding(padding)),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+        Column(
+            modifier = Modifier
+                .adaptiveMaxWidth(adaptive.readableMaxWidth)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
+                .padding(
+                    start = adaptive.horizontalPadding,
+                    end = adaptive.horizontalPadding,
+                    top = (if (lodyGlass) padding.calculateTopPadding() else 0.dp) + 8.dp,
+                    bottom = (if (lodyGlass) padding.calculateBottomPadding() else 0.dp) + 32.dp,
+                ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             AccountCard(
@@ -160,6 +178,7 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
         }
     }
 }

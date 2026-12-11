@@ -34,6 +34,9 @@ import com.upcpocket.app.ui.components.GlassIconButton as IconButton
 import com.upcpocket.app.ui.components.GlassFilterChip as FilterChip
 import com.upcpocket.app.ui.components.GlassOutlinedTextField as OutlinedTextField
 import com.upcpocket.app.ui.components.GlassTopAppBar as TopAppBar
+import com.upcpocket.app.designsystem.usesLodyGlass
+import com.upcpocket.app.ui.components.lody.LodyGlassScaffold
+import com.upcpocket.app.ui.theme.LocalUiStyle
 
 /** The host already owns native, encrypted school-account settings; this page never reads passwords. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -156,11 +159,13 @@ internal fun CardHistoryScreenContent(
                     message = when ((error as? CardHistoryException)?.reason) {
                         CardHistoryFailure.AUTHENTICATION -> "学校登录未完成，请检查学校账号。"
                         CardHistoryFailure.INVALID_CREDENTIALS -> "学校未接受账号密码，请在账号设置中核对。"
-                        CardHistoryFailure.INTERACTION_REQUIRED -> "请在学校页面继续登录。"
+                        CardHistoryFailure.INTERACTION_REQUIRED -> "校园卡登录未完成，可尝试学校网页登录。"
                         CardHistoryFailure.LOGIN_REQUIRED -> "会话已过期，请再点查询重新登录。"
                         CardHistoryFailure.NETWORK -> "学校服务暂时无法连接，请稍后重试。"
                         CardHistoryFailure.ACCESS_DENIED -> "学校暂不允许登录，请稍后再试。"
-                        CardHistoryFailure.UPSTREAM -> "学校登录服务暂不可用，请稍后重试。"
+                        CardHistoryFailure.UPSTREAM -> "学校服务暂不可用，请稍后重试。"
+                        CardHistoryFailure.PROTOCOL -> "学校返回的数据或本人身份未通过校验，请稍后重试。"
+                        CardHistoryFailure.IDENTITY_MISMATCH -> "学校返回的学号与当前账号不一致，请核对学校账号。"
                         else -> "本次查询未完成，已保留本页先前结果。"
                     }
                 }
@@ -205,7 +210,8 @@ internal fun CardHistoryScreenContent(
         if (rows.isEmpty()) null else CardHistoryAnalytics.fromRows(rows)
     }
     fun money(fen: Long) = BigDecimal.valueOf(fen, 2).toPlainString()
-    Scaffold(
+    val lodyGlass = LocalUiStyle.current.usesLodyGlass
+    LodyGlassScaffold(
         containerColor = com.upcpocket.app.ui.theme.appScaffoldContainerColor(),
         topBar = {
         TopAppBar(
@@ -218,8 +224,16 @@ internal fun CardHistoryScreenContent(
         )
     }) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxSize()
+                .then(if (lodyGlass) Modifier else Modifier.padding(padding))
+                .consumeWindowInsets(padding)
+                .imePadding(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = (if (lodyGlass) padding.calculateTopPadding() else 0.dp) + 12.dp,
+                bottom = (if (lodyGlass) padding.calculateBottomPadding() else 0.dp) + 12.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "conditions", contentType = "controls") {
@@ -436,24 +450,28 @@ internal fun CardHistoryScreenContent(
             attempt = attempt,
             syntheticResources = syntheticResources,
             onSuccess = {
-                loginAttempt = null
-                query()
+                if (loginAttempt?.id == attempt.id) {
+                        loginAttempt = null
+                        query()
+                }
             },
             onFailure = { reason ->
-                loginAttempt = null
-                message = when (reason) {
-                    CardHistoryFailure.ACCOUNT_CHANGED, CardHistoryFailure.ACCOUNT_UNAVAILABLE -> "学校账号已变化，请重新查询。"
-                    CardHistoryFailure.NETWORK -> "学校服务暂时无法连接，请稍后重试。"
-                    CardHistoryFailure.PROTOCOL -> "学校登录结果未通过校验，请重新开始网页登录。"
-                    CardHistoryFailure.INVALID_CREDENTIALS -> "学校未完成登录，请检查账号后重试。"
-                    CardHistoryFailure.ACCESS_DENIED -> "学校暂不允许登录，请稍后再试。"
-                    CardHistoryFailure.UPSTREAM -> "学校登录服务暂不可用，请稍后重试。"
-                    else -> "学校登录没有完成，请重新开始。"
+                if (loginAttempt?.id == attempt.id) {
+                    loginAttempt = null
+                    message = when (reason) {
+                        CardHistoryFailure.ACCOUNT_CHANGED, CardHistoryFailure.ACCOUNT_UNAVAILABLE -> "学校账号已变化，请重新查询。"
+                        CardHistoryFailure.NETWORK -> "学校服务暂时无法连接，请稍后重试。"
+                        CardHistoryFailure.PROTOCOL -> "学校登录结果未通过校验，请重新开始网页登录。"
+                        CardHistoryFailure.IDENTITY_MISMATCH -> "学校返回的学号与当前账号不一致，请核对学校账号。"
+                        CardHistoryFailure.INVALID_CREDENTIALS -> "学校未完成登录，请检查账号后重试。"
+                        CardHistoryFailure.ACCESS_DENIED -> "学校暂不允许登录，请稍后再试。"
+                        CardHistoryFailure.UPSTREAM -> "学校登录服务暂不可用，请稍后重试。"
+                        else -> "学校登录没有完成，请重新开始。"
+                    }
                 }
             },
             onClose = {
-                client.cancelInteractiveLogin(attempt.id)
-                loginAttempt = null
+                if (loginAttempt?.id == attempt.id) loginAttempt = null
             },
         )
     }

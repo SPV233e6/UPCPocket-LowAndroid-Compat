@@ -47,7 +47,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [28, 29, 30, 34])
 class DiagnosticStoreTest {
 
     private lateinit var context: Context
@@ -239,6 +239,26 @@ class DiagnosticStoreTest {
         val content = unzip(result.uri).getValue("events.jsonl")
         assertTrue(content.toByteArray().size <= 700)
         assertTrue(content.isNotBlank())
+    }
+
+    @Test
+    fun startupAndDisabledEpochRejectOldOperations() = runBlocking {
+        val store = DiagnosticStore(context, clock = { now }, rootDirectory = File(directory, "startup"),
+            exportDirectory = File(context.cacheDir, "diagnostic_exports"),
+            uriFactory = { file -> android.net.Uri.fromFile(file) })
+        stores += store
+        val beforeRestore = store.captureEpoch()
+        store.record(event())
+        assertEquals(DiagnosticExportResult.NoRecords, store.export(device()))
+        store.setEnabled(true)
+        store.record(event(), beforeRestore)
+        val beforeDisable = store.captureEpoch()
+        store.setEnabled(false)
+        val whilePaused = store.captureEpoch()
+        store.setEnabled(true)
+        store.record(event(), beforeDisable)
+        store.record(event(), whilePaused)
+        assertEquals(DiagnosticExportResult.NoRecords, store.export(device()))
     }
 
     @Test
@@ -546,7 +566,7 @@ class DiagnosticStoreTest {
             maxEventBytes = maxEventBytes,
             maxAgeMs = DiagnosticStore.MAX_AGE_MS,
             uriFactory = { file -> android.net.Uri.fromFile(file) },
-        ).also { stores += it }
+        ).also { it.setEnabled(true); stores += it }
 
     private fun event(
         action: DiagnosticAction = DiagnosticAction.WIDGET_LAYOUT,

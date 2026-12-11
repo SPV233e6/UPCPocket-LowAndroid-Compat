@@ -1,0 +1,2603 @@
+{
+  "tests": 2077,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 2,
+  "suites": [
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.core.CurriculumProgressBridgeTest",
+      "timestamp": "2026-12-11T05:45:52.035Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.core.HostPluginFaultIsolationTest",
+      "timestamp": "2026-12-11T05:45:52.066Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.core.HostPluginUiTest",
+      "timestamp": "2026-12-11T05:45:52.482Z",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.core.HostUiAssemblyTest",
+      "timestamp": "2026-12-11T05:45:53.246Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.core.LibraryDisabledInvalidationTest",
+      "timestamp": "2026-12-11T05:45:53.263Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.core.PluginStartupPolicyTest",
+      "timestamp": "2026-12-11T05:45:53.419Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.core.ReducedAssemblyTest",
+      "timestamp": "2026-12-11T05:45:53.444Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.prefs.CustomBackgroundStoreTest",
+      "timestamp": "2026-12-11T05:45:53.517Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.prefs.UiPrefsStoreTest",
+      "timestamp": "2026-12-11T05:45:55.846Z",
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.repo.InputPersistenceTest",
+      "timestamp": "2026-12-11T05:45:56.186Z",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.diagnostics.DiagnosticSettingsTest",
+      "timestamp": "2026-12-11T05:45:56.460Z",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.diagnostics.DiagnosticStoreTest",
+      "timestamp": "2026-12-11T05:45:56.554Z",
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.TodoActivityLaunchTest",
+      "timestamp": "2026-12-11T05:45:49.875Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.about.CommunitySupportSectionTest",
+      "timestamp": "2026-12-11T05:45:59.375Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.about.CompatUpdateSectionTest",
+      "timestamp": "2026-12-11T05:45:59.471Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.agenda.HostTimetablePersonalAgendaTest",
+      "timestamp": "2026-12-11T05:46:07.073Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.focus.FocusScreenTwoPaneUiTest",
+      "timestamp": "2026-12-11T05:46:08.089Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.home.HomeAnniversaryHomeTest",
+      "timestamp": "2026-12-11T05:46:09.167Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.home.HomeAnniversaryTest",
+      "timestamp": "2026-12-11T05:46:09.562Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.home.HomeHeroHeaderUiTest",
+      "timestamp": "2026-12-11T05:46:09.567Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.home.HomeHeroPeriodTest",
+      "timestamp": "2026-12-11T05:46:09.735Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.home.HomeHeroPoemTest",
+      "timestamp": "2026-12-11T05:46:09.739Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.home.HomeModuleReorderTest",
+      "timestamp": "2026-12-11T05:46:09.775Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.home.HomeModuleVisibilityTest",
+      "timestamp": "2026-12-11T05:46:09.887Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.home.HomeOverviewPrivacyTest",
+      "timestamp": "2026-12-11T05:46:10.069Z",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.home.HomePersonalAgendaFallbackTest",
+      "timestamp": "2026-12-11T05:46:10.791Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.home.HomePinnedServicesTest",
+      "timestamp": "2026-12-11T05:46:11.008Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.home.HomeScrollGestureTest",
+      "timestamp": "2026-12-11T05:46:11.055Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.home.LearningPlatformHomeUiTest",
+      "timestamp": "2026-12-11T05:46:11.469Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.home.OfficialWebPinUiTest",
+      "timestamp": "2026-12-11T05:46:12.686Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.learning.LearningPlatformCatalogTest",
+      "timestamp": "2026-12-11T05:46:14.193Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.nav.AdaptiveNavigationRailUiTest",
+      "timestamp": "2026-12-11T05:46:14.264Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.nav.AppNavFadeTest",
+      "timestamp": "2026-12-11T05:46:18.238Z",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.nav.AppNavRouteTest",
+      "timestamp": "2026-12-11T05:46:19.034Z",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.nav.AppNavSettingsReturnTest",
+      "timestamp": "2026-12-11T05:46:19.048Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.nav.CompatDockGestureTest",
+      "timestamp": "2026-12-11T05:46:19.305Z",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.nav.LiquidBottomTabsHapticTest",
+      "timestamp": "2026-12-11T05:46:19.851Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.nav.UpcFloatingDockUiTest",
+      "timestamp": "2026-12-11T05:46:20.282Z",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.official.GymReservationHandoffTest",
+      "timestamp": "2026-12-11T05:46:21.269Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.services.LearningPlatformServicesUiTest",
+      "timestamp": "2026-12-11T05:46:21.382Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.services.ServicesCatalogTest",
+      "timestamp": "2026-12-11T05:46:21.757Z",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.services.ServicesSearchDockTransitionUiTest",
+      "timestamp": "2026-12-11T05:46:21.919Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.settings.AppearanceScreenTest",
+      "timestamp": "2026-12-11T05:46:22.342Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.settings.HomeAnniversaryScreenTest",
+      "timestamp": "2026-12-11T05:46:26.132Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.settings.HomeSettingsScreenTest",
+      "timestamp": "2026-12-11T05:46:26.516Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.settings.SettingsScreenTest",
+      "timestamp": "2026-12-11T05:46:27.136Z",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.update.CompatInstallationTest",
+      "timestamp": "2026-12-11T05:46:27.581Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.update.RealUpdateNetworkTest",
+      "timestamp": "2026-12-11T05:46:27.670Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.update.UpdateControllerTest",
+      "timestamp": "2026-12-11T05:46:27.723Z",
+      "tests": 23,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.update.UpdateDownloaderTest",
+      "timestamp": "2026-12-11T05:46:28.388Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.update.UpdateManifestParserTest",
+      "timestamp": "2026-12-11T05:46:28.533Z",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.update.UpdateRepositoryTest",
+      "timestamp": "2026-12-11T05:46:28.774Z",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.update.UpdateSignatureVerifierTest",
+      "timestamp": "2026-12-11T05:46:29.111Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.update.UpdateSourcesLinksTest",
+      "timestamp": "2026-12-11T05:46:29.303Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.update.UpdateStateStoreTest",
+      "timestamp": "2026-12-11T05:46:29.334Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.update.UpdateStorageTest",
+      "timestamp": "2026-12-11T05:46:29.420Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.update.UpdateTransportTest",
+      "timestamp": "2026-12-11T05:46:29.435Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.update.UpdateVersionPolicyTest",
+      "timestamp": "2026-12-11T05:46:29.593Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.widget.CardWidgetPublisherTest",
+      "timestamp": "2026-12-11T05:46:29.718Z",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.widget.TimetableWidgetTickerTest",
+      "timestamp": "2026-12-11T05:46:29.755Z",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.widget.TodoWidgetCompleteReceiverTest",
+      "timestamp": "2026-12-11T05:46:29.781Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.widget.TodoWidgetSnapshotUpdateGateTest",
+      "timestamp": "2026-12-11T05:46:29.818Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.widget.TodoWidgetTickerTest",
+      "timestamp": "2026-12-11T05:46:29.826Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.widget.WidgetIntentsTest",
+      "timestamp": "2026-12-11T05:46:29.850Z",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.widget.WidgetSizeTest",
+      "timestamp": "2026-12-11T05:46:30.101Z",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.widget.WidgetStateStoreTest",
+      "timestamp": "2026-12-11T05:46:30.523Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "app",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.widget.WidgetTimeReceiverTest",
+      "timestamp": "2026-12-11T05:46:30.590Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/account",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.account.AtomicAccountFileStoreTest",
+      "timestamp": "2026-12-11T05:39:14.871Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/account",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.account.SchoolAccountRepositoryTest",
+      "timestamp": "2026-12-11T05:39:24.691Z",
+      "tests": 27,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/account",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.account.SchoolAccountScreenTest",
+      "timestamp": "2026-12-11T05:39:25.583Z",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.designsystem.ThemePreferencesTest",
+      "timestamp": "2026-12-11T05:40:08.647Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.designsystem.WidgetRenderSupportTest",
+      "timestamp": "2026-12-11T05:40:08.663Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.components.AdaptiveLayoutTest",
+      "timestamp": "2026-12-11T05:40:08.776Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.components.CampusBackTransitionComposeTest",
+      "timestamp": "2026-12-11T05:40:09.680Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.components.CampusBackTransitionTest",
+      "timestamp": "2026-12-11T05:40:27.040Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.components.CampusDateTimePickerTest",
+      "timestamp": "2026-12-11T05:40:27.211Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.components.CampusMotionScaleTest",
+      "timestamp": "2026-12-11T05:40:40.615Z",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.components.CampusMotionTest",
+      "timestamp": "2026-12-11T05:40:59.382Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.components.CampusSharedTransitionTest",
+      "timestamp": "2026-12-11T05:41:00.088Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.components.CampusTabMotionTest",
+      "timestamp": "2026-12-11T05:41:00.093Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.components.CampusTabMotionUiTest",
+      "timestamp": "2026-12-11T05:41:00.182Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.components.CampusTitleFocusTest",
+      "timestamp": "2026-12-11T05:41:08.507Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.components.GlassDatePickerTest",
+      "timestamp": "2026-12-11T05:41:08.602Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.components.GlassMenuMotionTest",
+      "timestamp": "2026-12-11T05:41:10.767Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.components.ReorderableModuleColumnTest",
+      "timestamp": "2026-12-11T05:41:10.777Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.theme.MaterialYouSchemeTest",
+      "timestamp": "2026-12-11T05:41:11.915Z",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/designsystem",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.theme.ThemeStyleCompositionTest",
+      "timestamp": "2026-12-11T05:41:12.005Z",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/platform",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.platform.diagnostics.DiagnosticsTest",
+      "timestamp": "2026-12-11T05:36:41.225Z",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/plugin-ui",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.plugin.ui.PluginUiRegistryTest",
+      "timestamp": "2026-12-11T05:36:45.583Z",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.AuthTransportTraceTest",
+      "timestamp": "2026-12-11T05:41:40.744Z",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.CasCaptchaChallengeDetectorTest",
+      "timestamp": "2026-12-11T05:41:41.246Z",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.UpcAuthTransportTest",
+      "timestamp": "2026-12-11T05:41:41.304Z",
+      "tests": 20,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.UpcCardAuthenticatorTest",
+      "timestamp": "2026-12-11T05:41:44.687Z",
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.UpcCardLoginFlowTest",
+      "timestamp": "2026-12-11T05:41:45.250Z",
+      "tests": 23,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.UpcCardLoginProtocolTest",
+      "timestamp": "2026-12-11T05:41:45.603Z",
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.UpcCardWebLoginPolicyTest",
+      "timestamp": "2026-12-11T05:41:45.659Z",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.UpcCasLoginTest",
+      "timestamp": "2026-12-11T05:41:45.676Z",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.UpcChaoxingAuthenticatorTest",
+      "timestamp": "2026-12-11T05:41:45.748Z",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.UpcGradesAuthenticatorTest",
+      "timestamp": "2026-12-11T05:41:45.855Z",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.UpcJwxtAuthenticatorTest",
+      "timestamp": "2026-12-11T05:41:45.946Z",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.UpcLibraryAuthenticatorTest",
+      "timestamp": "2026-12-11T05:41:46.041Z",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.UpcServicePortalAuthenticatorTest",
+      "timestamp": "2026-12-11T05:41:46.135Z",
+      "tests": 28,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.UpcShiguangAuthenticatorTest",
+      "timestamp": "2026-12-11T05:41:46.372Z",
+      "tests": 29,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.UpcShiguangWebLoginPolicyTest",
+      "timestamp": "2026-12-11T05:41:46.658Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "core/upc-auth",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.upcauth.UpcTimetableAuthenticatorTest",
+      "timestamp": "2026-12-11T05:41:46.679Z",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/campusmap",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.campusmap.CampusCompassTest",
+      "timestamp": "2026-12-11T05:41:51.468Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/campusmap",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.campusmap.CampusLocationSelectionTest",
+      "timestamp": "2026-12-11T05:41:51.483Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/campusmap",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.campusmap.CampusMapControllerTest",
+      "timestamp": "2026-12-11T05:41:51.491Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/campusmap",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.campusmap.CampusRoutingTest",
+      "timestamp": "2026-12-11T05:41:51.773Z",
+      "tests": 23,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/campusmap",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.campusmap.CampusTimetablePlaceTest",
+      "timestamp": "2026-12-11T05:41:51.837Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.card.CardBalanceServiceTest",
+      "timestamp": "2026-12-11T05:41:58.959Z",
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.card.CardPluginTest",
+      "timestamp": "2026-12-11T05:42:07.017Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.card.CardDiagnosticsTest",
+      "timestamp": "2026-12-11T05:42:07.235Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.cardhistory.CardHistoryClientTest",
+      "timestamp": "2026-12-11T05:42:07.285Z",
+      "tests": 21,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.cardhistory.CardHistoryDiagnosticsTest",
+      "timestamp": "2026-12-11T05:42:07.775Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.cardhistory.CardHistoryProtocolTest",
+      "timestamp": "2026-12-11T05:42:07.863Z",
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.cardhistory.CardHistoryReadTransportTest",
+      "timestamp": "2026-12-11T05:42:07.882Z",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.cardrecharge.CardRechargeDiagnosticsTest",
+      "timestamp": "2026-12-11T05:42:12.466Z",
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.cardrecharge.CardRechargeProtocolTest",
+      "timestamp": "2026-12-11T05:42:12.791Z",
+      "tests": 26,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.cardrecharge.CardRechargeReadTransportTest",
+      "timestamp": "2026-12-11T05:42:12.847Z",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.cardrecharge.CardRechargeServiceTest",
+      "timestamp": "2026-12-11T05:42:16.766Z",
+      "tests": 27,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.cardrecharge.RechargePendingStoreTest",
+      "timestamp": "2026-12-11T05:42:17.118Z",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.ecard.CardWidgetRefreshTest",
+      "timestamp": "2026-12-11T05:42:17.726Z",
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.ecard.DirectCardBalanceTest",
+      "timestamp": "2026-12-11T05:42:19.072Z",
+      "tests": 32,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.ecard.CardBalanceHeroStyleTest",
+      "timestamp": "2026-12-11T05:42:21.129Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.ecard.CardHistoryAnalyticsTest",
+      "timestamp": "2026-12-11T05:42:27.250Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.ecard.CardHistoryCategoryShareTest",
+      "timestamp": "2026-12-11T05:42:27.260Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.ecard.CardHistoryScreenTest",
+      "timestamp": "2026-12-11T05:42:27.288Z",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.ecard.CardRechargeScreenTest",
+      "timestamp": "2026-12-11T05:42:32.271Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.ecard.CardRechargeWeChatDiagnosticsTest",
+      "timestamp": "2026-12-11T05:42:34.212Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.ecard.CardRechargeWeChatLauncherTest",
+      "timestamp": "2026-12-11T05:42:35.236Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.ecard.DirectCardBalanceSectionTest",
+      "timestamp": "2026-12-11T05:42:35.884Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/card",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.widget.CardWidgetRenderingTest",
+      "timestamp": "2026-12-11T05:42:37.129Z",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/classroom",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.classroom.ClassroomPluginTest",
+      "timestamp": "2026-12-11T05:42:13.538Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/classroom",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.classroom.FreeClassroomCampusStoreTest",
+      "timestamp": "2026-12-11T05:42:13.603Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/classroom",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.classroom.FreeClassroomCrossBuildingTest",
+      "timestamp": "2026-12-11T05:42:13.966Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/classroom",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.classroom.FreeClassroomDetailProtocolTest",
+      "timestamp": "2026-12-11T05:42:14.007Z",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/classroom",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.classroom.FreeClassroomPresentationTest",
+      "timestamp": "2026-12-11T05:42:14.030Z",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/classroom",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.classroom.FreeClassroomProtocolTest",
+      "timestamp": "2026-12-11T05:42:14.050Z",
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/classroom",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.classroom.FreeClassroomScreenTest",
+      "timestamp": "2026-12-11T05:42:14.338Z",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/classroom",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.classroom.FreeClassroomViewModelTest",
+      "timestamp": "2026-12-11T05:42:31.204Z",
+      "tests": 27,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/curriculum",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.curriculum.CurriculumBenyanAndAssetsTest",
+      "timestamp": "2026-12-11T05:42:42.042Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/curriculum",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.curriculum.CurriculumCreditProgressTest",
+      "timestamp": "2026-12-11T05:42:42.751Z",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/curriculum",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.curriculum.CurriculumTest",
+      "timestamp": "2026-12-11T05:42:43.141Z",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/curriculum",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.curriculum.CurriculumWorkloadTest",
+      "timestamp": "2026-12-11T05:43:11.753Z",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/directory",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.directory.DirectoryBackTest",
+      "timestamp": "2026-12-11T05:42:45.311Z",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/directory",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.directory.DirectoryDataTest",
+      "timestamp": "2026-12-11T05:43:00.808Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/directory",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.directory.FacultyDirectoryTest",
+      "timestamp": "2026-12-11T05:43:00.910Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/floorplan",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.floorplan.FloorPlanAssetsTest",
+      "timestamp": "2026-12-11T05:43:11.653Z",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/floorplan",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.floorplan.FloorPlanBundledAssetsTest",
+      "timestamp": "2026-12-11T05:43:11.828Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/floorplan",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.floorplan.FloorPlanSearchTest",
+      "timestamp": "2026-12-11T05:43:12.008Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/floorplan",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.floorplan.FloorPlanViewportTest",
+      "timestamp": "2026-12-11T05:43:12.025Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/focus",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.db.FocusDatabaseSchemaTest",
+      "timestamp": "2026-12-11T05:43:19.745Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/focus",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.domain.FocusHeatmapTest",
+      "timestamp": "2026-12-11T05:43:24.096Z",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/focus",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.domain.FocusStatsTest",
+      "timestamp": "2026-12-11T05:43:24.119Z",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/focus",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.domain.PomodoroClockTest",
+      "timestamp": "2026-12-11T05:43:24.153Z",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/focus",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.domain.PomodoroFlowTest",
+      "timestamp": "2026-12-11T05:43:24.163Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/focus",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.focus.FocusPluginTest",
+      "timestamp": "2026-12-11T05:43:24.179Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/focus",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.focus.PomodoroEngineRestoreAndSettlementTest",
+      "timestamp": "2026-12-11T05:43:24.352Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/focus",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.focus.PomodoroServiceUnavailableTest",
+      "timestamp": "2026-12-11T05:43:25.490Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/grades",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.grades.GradesFilesTest",
+      "timestamp": "2026-12-11T05:43:16.865Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/grades",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.grades.GradesProtocolTest",
+      "timestamp": "2026-12-11T05:43:16.989Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/grades",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.grades.GradesServiceTest",
+      "timestamp": "2026-12-11T05:43:17.031Z",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/grades",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.grades.ui.GradesFilteringTest",
+      "timestamp": "2026-12-11T05:43:17.342Z",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/grades",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.grades.ui.GradesScreenContentTest",
+      "timestamp": "2026-12-11T05:43:17.660Z",
+      "tests": 27,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/grades",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.grades.ui.GradesStatisticsTest",
+      "timestamp": "2026-12-11T05:43:30.357Z",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/jwxt",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.jwxt.JwxtProtocolTest",
+      "timestamp": "2026-12-11T05:43:30.662Z",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/jwxt",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.jwxt.JwxtServiceTest",
+      "timestamp": "2026-12-11T05:43:30.857Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/jwxt",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.jwxt.ui.JwxtReducedMotionFocusTest",
+      "timestamp": "2026-12-11T05:43:31.278Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/jwxt",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.jwxt.ui.JwxtScreenTest",
+      "timestamp": "2026-12-11T05:43:37.076Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/learning-platforms",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.learning.LearningAssignmentStoreTest",
+      "timestamp": "2026-12-11T05:43:32.735Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.chaoxing.ChaoxingLiveReadTest",
+      "timestamp": "2026-12-11T05:43:39.572Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.chaoxing.ChaoxingProtocolTest",
+      "timestamp": "2026-12-11T05:43:39.618Z",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.chaoxing.ChaoxingReservationProtocolTest",
+      "timestamp": "2026-12-11T05:43:39.736Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.chaoxing.ChaoxingWebCookiesTest",
+      "timestamp": "2026-12-11T05:43:39.772Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.library.LibraryReadSessionExpiryTest",
+      "timestamp": "2026-12-11T05:43:39.786Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.library.LibraryReservationMatchTest",
+      "timestamp": "2026-12-11T05:43:39.930Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.library.LibraryReserveSessionContextTest",
+      "timestamp": "2026-12-11T05:43:39.938Z",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.library.LibrarySeatProtocolTest",
+      "timestamp": "2026-12-11T05:43:40.023Z",
+      "tests": 20,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.library.LibraryTimeSearchProtocolTest",
+      "timestamp": "2026-12-11T05:43:40.084Z",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.library.ReservationAttemptLatchTest",
+      "timestamp": "2026-12-11T05:43:40.091Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.prefs.LibraryHiddenSeatsStoreTest",
+      "timestamp": "2026-12-11T05:43:40.100Z",
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.school.SchoolLoginRedirectsTest",
+      "timestamp": "2026-12-11T05:43:40.518Z",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.upc.UpcOfficialEntryLinksTest",
+      "timestamp": "2026-12-11T05:43:40.596Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.library.ChaoxingServiceTest",
+      "timestamp": "2026-12-11T05:43:40.603Z",
+      "tests": 15,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.library.LibraryAccountSectionTest",
+      "timestamp": "2026-12-11T05:43:40.899Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.library.LibraryAccountSessionTest",
+      "timestamp": "2026-12-11T05:43:47.437Z",
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.library.LibraryPluginTest",
+      "timestamp": "2026-12-11T05:43:48.501Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.library.SchoolWebCookiesTest",
+      "timestamp": "2026-12-11T05:43:48.626Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.library.ChaoxingLoginPolicyTest",
+      "timestamp": "2026-12-11T05:43:48.688Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.library.ChaoxingParityViewModelTest",
+      "timestamp": "2026-12-11T05:43:48.703Z",
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.library.ChaoxingSeatTimeSelectionTest",
+      "timestamp": "2026-12-11T05:43:49.835Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.library.ChaoxingSeatUiStateTest",
+      "timestamp": "2026-12-11T05:43:49.848Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.library.LibrarySeatFiltersRefreshTest",
+      "timestamp": "2026-12-11T05:43:49.855Z",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.library.LibrarySeatSelectionValidityTest",
+      "timestamp": "2026-12-11T05:43:49.912Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.library.LibrarySeatTimeSelectionTest",
+      "timestamp": "2026-12-11T05:43:49.915Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.library.LibrarySeatUiStateTest",
+      "timestamp": "2026-12-11T05:43:49.918Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.library.LibraryTimeSearchLogicTest",
+      "timestamp": "2026-12-11T05:43:49.922Z",
+      "tests": 29,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.library.LibraryTimeSearchViewModelTest",
+      "timestamp": "2026-12-11T05:43:49.937Z",
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.library.SeatMapViewportTest",
+      "timestamp": "2026-12-11T05:43:49.985Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.library.SeatPresentationModeTest",
+      "timestamp": "2026-12-11T05:43:50.003Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.library.SeatPresentationTest",
+      "timestamp": "2026-12-11T05:43:56.465Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/library",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.school.SchoolLoginWebViewClientTest",
+      "timestamp": "2026-12-11T05:43:56.496Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/power",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.power.ElectricityProtocolTest",
+      "timestamp": "2026-12-11T05:43:48.605Z",
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/power",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.power.GuzhenkouElectricityProtocolTest",
+      "timestamp": "2026-12-11T05:43:48.701Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/power",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.power.PowerCampusEntriesTest",
+      "timestamp": "2026-12-11T05:43:48.752Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/power",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.power.PowerSnapshotTest",
+      "timestamp": "2026-12-11T05:43:48.946Z",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/power",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.data.power.TangdaowanMeterHistoryTest",
+      "timestamp": "2026-12-11T05:43:51.955Z",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/power",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.power.PowerPluginTest",
+      "timestamp": "2026-12-11T05:43:52.389Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/power",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.power.GuzhenkouPowerHandoffTest",
+      "timestamp": "2026-12-11T05:43:52.429Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/power",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.widget.PowerWidgetRenderingTest",
+      "timestamp": "2026-12-11T05:43:55.656Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/service-portal",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.serviceportal.ServicePortalHttpTest",
+      "timestamp": "2026-12-11T05:43:59.289Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/service-portal",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.serviceportal.ServicePortalProtocolTest",
+      "timestamp": "2026-12-11T05:43:59.492Z",
+      "tests": 14,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/service-portal",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.serviceportal.ServicePortalPublicFlowTest",
+      "timestamp": "2026-12-11T05:43:59.641Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/service-portal",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.serviceportal.ServicePortalScreenTest",
+      "timestamp": "2026-12-11T05:43:59.955Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/service-portal",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.serviceportal.ServicePortalServiceTest",
+      "timestamp": "2026-12-11T05:44:09.621Z",
+      "tests": 27,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/shiguang",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.shiguang.ShiguangActivityFilterTest",
+      "timestamp": "2026-12-11T05:44:00.427Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/shiguang",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.shiguang.ShiguangHttpTest",
+      "timestamp": "2026-12-11T05:44:00.508Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/shiguang",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.shiguang.ShiguangProtocolTest",
+      "timestamp": "2026-12-11T05:44:00.859Z",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/shiguang",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.shiguang.ShiguangScreenTest",
+      "timestamp": "2026-12-11T05:44:01.114Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/shiguang",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.shiguang.ShiguangServiceTest",
+      "timestamp": "2026-12-11T05:44:08.957Z",
+      "tests": 15,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/shiguang",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.shiguang.ShiguangWebLoginPageGateTest",
+      "timestamp": "2026-12-11T05:44:09.262Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/shiguang",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.shiguang.ShiguangWebLoginTest",
+      "timestamp": "2026-12-11T05:44:09.276Z",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableApiTest",
+      "timestamp": "2026-12-11T05:44:16.157Z",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableColorStoreTest",
+      "timestamp": "2026-12-11T05:44:16.424Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableCookieMergeTest",
+      "timestamp": "2026-12-11T05:44:16.597Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableCourseColorsTest",
+      "timestamp": "2026-12-11T05:44:16.611Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableFirstLoginScreenTest",
+      "timestamp": "2026-12-11T05:44:16.902Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableLoginPolicyTest",
+      "timestamp": "2026-12-11T05:44:26.847Z",
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetablePersonalAgendaProjectionTest",
+      "timestamp": "2026-12-11T05:44:26.861Z",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableProtocolTest",
+      "timestamp": "2026-12-11T05:44:26.887Z",
+      "tests": 34,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableResponseClassificationTest",
+      "timestamp": "2026-12-11T05:44:27.007Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableScheduleTest",
+      "timestamp": "2026-12-11T05:44:27.011Z",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableScreenStateTest",
+      "timestamp": "2026-12-11T05:44:27.078Z",
+      "tests": 30,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableServiceTest",
+      "timestamp": "2026-12-11T05:44:35.709Z",
+      "tests": 82,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableStoresTest",
+      "timestamp": "2026-12-11T05:44:41.428Z",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableTodayTomorrowWidgetRendererTest",
+      "timestamp": "2026-12-11T05:44:41.726Z",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableTodayTomorrowWidgetTest",
+      "timestamp": "2026-12-11T05:44:42.768Z",
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableWeekLayoutTest",
+      "timestamp": "2026-12-11T05:44:42.775Z",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableWeekWidgetRendererTest",
+      "timestamp": "2026-12-11T05:44:49.634Z",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableWeekWidgetTest",
+      "timestamp": "2026-12-11T05:44:50.483Z",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.TimetableWidgetRendererTest",
+      "timestamp": "2026-12-11T05:44:50.519Z",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/timetable",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.timetable.WeekCourseMatchingTest",
+      "timestamp": "2026-12-11T05:44:51.504Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/todo",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.todo.data.PersonalScheduleTimeTest",
+      "timestamp": "2026-12-11T05:44:27.453Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/todo",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.todo.data.TodoOrderingTest",
+      "timestamp": "2026-12-11T05:44:27.455Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/todo",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.todo.data.TodoRepositoryTest",
+      "timestamp": "2026-12-11T05:44:27.475Z",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/todo",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.todo.PersonalScheduleStoreTest",
+      "timestamp": "2026-12-11T05:44:16.556Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/todo",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.todo.reminder.TodoIntentsTest",
+      "timestamp": "2026-12-11T05:44:29.209Z",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/todo",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.todo.reminder.TodoNotifierTest",
+      "timestamp": "2026-12-11T05:44:29.296Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/todo",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.todo.reminder.TodoReminderPlannerTest",
+      "timestamp": "2026-12-11T05:44:29.410Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/todo",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.todo.TodoLaunchContractTest",
+      "timestamp": "2026-12-11T05:44:20.447Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/todo",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.todo.TodoServiceTest",
+      "timestamp": "2026-12-11T05:44:20.511Z",
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/todo",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.todo.TodoWidgetRendererTest",
+      "timestamp": "2026-12-11T05:44:20.789Z",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/todo",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.todo.PersonalSchedulePresentationTest",
+      "timestamp": "2026-12-11T05:44:29.412Z",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/todo",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.todo.TodoScheduleTest",
+      "timestamp": "2026-12-11T05:44:29.415Z",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/todo",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.ui.todo.TodoScreenTest",
+      "timestamp": "2026-12-11T05:44:29.456Z",
+      "tests": 29,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/weizhen",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.weizhen.WeizhenBrowserFrameTest",
+      "timestamp": "2026-12-11T05:44:41.159Z",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/weizhen",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.weizhen.WeizhenCatalogNavigationTest",
+      "timestamp": "2026-12-11T05:44:44.688Z",
+      "tests": 10,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "feature/weizhen",
+      "task": "testDebugUnitTest",
+      "name": "com.upcpocket.app.weizhen.WeizhenTodoRepositoryTest",
+      "timestamp": "2026-12-11T05:44:44.982Z",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "skipped_cases": [
+    "com.upcpocket.app.update.RealUpdateNetworkTest.downloadsPublishedV2ApkThroughFixedPrimarySource",
+    "com.upcpocket.app.data.chaoxing.ChaoxingLiveReadTest.real read-only seat responses match the parser contract"
+  ],
+  "passed": 2075
+}

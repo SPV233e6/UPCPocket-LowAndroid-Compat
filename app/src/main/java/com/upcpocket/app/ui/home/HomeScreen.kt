@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -53,7 +54,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.upcpocket.app.data.prefs.HomeAnniversarySettings
-import com.upcpocket.app.designsystem.UiStyle
+import com.upcpocket.app.designsystem.usesGlassMaterials
 import com.upcpocket.app.power.PowerHomeReader
 import com.upcpocket.app.todo.TodoTaskReader
 import com.upcpocket.app.plugin.ui.PluginEntry
@@ -70,8 +71,11 @@ import com.upcpocket.app.ui.components.CampusBackFocus
 import com.upcpocket.app.ui.components.campusBackFocus
 import com.upcpocket.app.ui.components.GlassCard
 import com.upcpocket.app.ui.components.IconBadge
+import com.upcpocket.app.ui.components.LocalAdaptiveLayoutInfo
 import com.upcpocket.app.ui.components.ReorderableModuleColumn
 import com.upcpocket.app.ui.components.SectionHeader
+import com.upcpocket.app.ui.components.WindowWidthClass
+import com.upcpocket.app.ui.components.adaptiveMaxWidth
 import com.upcpocket.app.ui.components.glassBackground
 import com.upcpocket.app.ui.theme.LocalHasCustomBackground
 import com.upcpocket.app.ui.components.normalizeModuleOrder
@@ -79,6 +83,7 @@ import com.upcpocket.app.ui.learning.LearningPlatformCatalog
 import com.upcpocket.app.ui.nav.filledIcon
 import com.upcpocket.app.ui.official.OfficialLink
 import com.upcpocket.app.ui.official.OfficialWebCatalog
+import com.upcpocket.app.ui.power.rememberGuzhenkouPowerHandoff
 import com.upcpocket.app.ui.theme.LocalUiStyle
 import java.time.Duration
 import java.time.ZoneId
@@ -177,6 +182,7 @@ internal fun HomeScreen(
 ) {
     val context = LocalContext.current
     val pageActive = LocalPluginPageActive.current
+    val powerHandoff = rememberGuzhenkouPowerHandoff(pageActive)
     val moment = rememberCampusMoment()
     val today = moment.toLocalDate()
     val localToday = moment.withZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
@@ -230,6 +236,7 @@ internal fun HomeScreen(
         onOpenOfficialWeb,
         onOpenLearningPlatforms,
         context,
+        powerHandoff,
         onNavigateFrom,
     ) {
         buildList {
@@ -255,7 +262,7 @@ internal fun HomeScreen(
                         stableKey = "official:${link.serviceId}",
                         title = officialWebQuickActionTitle(link.title, pinnedEntryTitles),
                         icon = link.icon,
-                        onClick = { OfficialWebCatalog.open(context, link) },
+                        onClick = { OfficialWebCatalog.open(context, link, powerHandoff::open) },
                     ),
                 )
             }
@@ -335,7 +342,7 @@ internal fun HomeScreen(
                     }
                 }
             },
-        containerColor = if (LocalUiStyle.current == UiStyle.LIQUID_GLASS) {
+        containerColor = if (LocalUiStyle.current.usesGlassMaterials) {
             Color.Transparent
         } else {
             com.upcpocket.app.ui.theme.appScaffoldContainerColor()
@@ -373,23 +380,8 @@ internal fun HomeScreen(
             }
 
                     if (visibleModules.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
-                        ReorderableModuleColumn(
-                            items = visibleModules,
-                            key = ::homeModuleKey,
-                            scrollState = scrollState,
-                            modifier = Modifier
-                                .widthIn(max = 720.dp)
-                                .fillMaxWidth()
-                                .align(Alignment.CenterHorizontally)
-                                .padding(horizontal = 20.dp),
-                            spacing = 14.dp,
-                            enabled = reorderEnabled,
-                            itemLabel = ::homeModuleLabel,
-                            itemTestTag = ::homeModuleTestTag,
-                            itemGrouped = ::isHomeModuleGrouped,
-                            onReorderFinished = onReorderFinished,
-                        ) { module, _ ->
+                        val adaptive = LocalAdaptiveLayoutInfo.current
+                        val renderModule: @Composable (HomeModuleId) -> Unit = { module ->
                             when (module) {
                                 HomeModuleId.TIMETABLE -> {
                                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -463,6 +455,75 @@ internal fun HomeScreen(
                                         }
                                     }
                                 }
+                            }
+                        }
+
+                        val primaryModules = remember(visibleModules) {
+                            visibleModules.filter { it == HomeModuleId.TIMETABLE || it == HomeModuleId.TODO }
+                        }
+                        val secondaryModules = remember(visibleModules) {
+                            visibleModules.filter { it == HomeModuleId.CARD || it == HomeModuleId.SERVICES }
+                        }
+                        val useDashboardTwoPane = adaptive.useTwoPaneLayout &&
+                            !reorderEnabled &&
+                            primaryModules.isNotEmpty() &&
+                            secondaryModules.isNotEmpty()
+
+                        Spacer(Modifier.height(if (adaptive.useTwoPaneLayout) 14.dp else 10.dp))
+                        if (useDashboardTwoPane) {
+                            Row(
+                                modifier = Modifier
+                                    .adaptiveMaxWidth(adaptive.dashboardMaxWidth)
+                                    .align(Alignment.CenterHorizontally)
+                                    .padding(horizontal = adaptive.horizontalPadding),
+                                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1.12f),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    primaryModules.forEach { module ->
+                                        androidx.compose.runtime.key(homeModuleKey(module)) {
+                                            Box(Modifier.fillMaxWidth().testTag(homeModuleTestTag(module))) {
+                                                renderModule(module)
+                                            }
+                                        }
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    secondaryModules.forEach { module ->
+                                        androidx.compose.runtime.key(homeModuleKey(module)) {
+                                            Box(Modifier.fillMaxWidth().testTag(homeModuleTestTag(module))) {
+                                                renderModule(module)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            ReorderableModuleColumn(
+                                items = visibleModules,
+                                key = ::homeModuleKey,
+                                scrollState = scrollState,
+                                modifier = Modifier
+                                    .widthIn(
+                                        max = if (adaptive.widthClass == WindowWidthClass.COMPACT) 720.dp else 840.dp,
+                                    )
+                                    .fillMaxWidth()
+                                    .align(Alignment.CenterHorizontally)
+                                    .padding(horizontal = adaptive.horizontalPadding),
+                                spacing = 14.dp,
+                                enabled = reorderEnabled,
+                                itemLabel = ::homeModuleLabel,
+                                itemTestTag = ::homeModuleTestTag,
+                                itemGrouped = ::isHomeModuleGrouped,
+                                onReorderFinished = onReorderFinished,
+                            ) { module, _ ->
+                                renderModule(module)
                             }
                         }
                     }

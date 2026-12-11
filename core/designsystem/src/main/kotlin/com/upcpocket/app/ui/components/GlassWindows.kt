@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.absoluteOffset
@@ -35,7 +36,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
@@ -65,6 +68,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -99,6 +103,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.semantics.semantics
@@ -151,6 +156,12 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.upcpocket.app.designsystem.UiStyle
+import com.upcpocket.app.designsystem.usesGlassMaterials
+import com.upcpocket.app.designsystem.usesLodyGlass
+import com.upcpocket.app.ui.components.lody.LodyGlassDropdownMenu
+import com.upcpocket.app.ui.components.lody.lodyFloatingCapsule
+import com.upcpocket.app.ui.components.lody.lodyGlassMenuItemColors
+import com.upcpocket.app.ui.components.lody.lodyHeaderFade
 import com.upcpocket.app.ui.theme.LocalUiStyle
 import kotlin.math.PI
 import kotlin.math.abs
@@ -221,7 +232,7 @@ internal fun Modifier.glassWindowMaterial(
     reveal: () -> Float = { 1f },
     drawBase: Boolean = true,
 ): Modifier {
-    if (LocalUiStyle.current != UiStyle.LIQUID_GLASS || baseColor.alpha == 0f) return this
+    if (!LocalUiStyle.current.usesGlassMaterials || baseColor.alpha == 0f) return this
     val dark = baseColor.luminance() < 0.5f
     // Keep a continuous themed body behind text and the existing cached sheen.
     val backing = baseColor.copy(alpha = 0.96f)
@@ -229,7 +240,8 @@ internal fun Modifier.glassWindowMaterial(
     val bottom = Color.White.copy(alpha = if (dark) 0.025f else 0.045f).compositeOver(backing)
     val edgeTop = Color.White.copy(alpha = if (dark) 0.24f else 0.40f)
     val edgeBottom = Color.White.copy(alpha = if (dark) 0.08f else 0.14f)
-    return drawWithCache {
+    val commaContour = drawBase && LocalUiStyle.current == UiStyle.COMMA_GLASS
+    val material = drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         val fill = Brush.linearGradient(
             0f to top, 1f to bottom,
@@ -254,7 +266,7 @@ internal fun Modifier.glassWindowMaterial(
         onDrawBehind {
             if (drawBase) {
                 drawOutline(outline, fill)
-                drawOutline(outline, rim, style = stroke)
+                if (!commaContour) drawOutline(outline, rim, style = stroke)
             }
             // Only this draw phase observes the short-lived animation. Brushes/outline stay cached.
             val progress = reveal().coerceIn(0f, 1f)
@@ -268,6 +280,7 @@ internal fun Modifier.glassWindowMaterial(
             }
         }
     }
+    return if (commaContour) material.commaGlassHighlight(shape) else material
 }
 
 /** Animatable honors Compose's duration scale; there is no idle ticker or delayed dismissal. */
@@ -292,7 +305,7 @@ internal fun rememberWindowReveal(
 }
 
 @Composable
-private fun glassWindowActive(): Boolean = LocalUiStyle.current == UiStyle.LIQUID_GLASS
+private fun glassWindowActive(): Boolean = LocalUiStyle.current.usesGlassMaterials
 
 internal class GlassSheetVisibility {
     var count by mutableIntStateOf(0)
@@ -304,9 +317,50 @@ internal val LocalGlassSheetVisibility = staticCompositionLocalOf<GlassSheetVisi
 @Composable
 fun isModalSheetVisible(): Boolean = (LocalGlassSheetVisibility.current?.count ?: 0) > 0
 
+/** Observes [LocalGlassSheetVisibility] inside a deferred state read so callers avoid composing on sheet transitions. */
+@Composable
+fun rememberModalSheetVisible(): State<Boolean> {
+    val sheets = LocalGlassSheetVisibility.current
+    return remember(sheets) { derivedStateOf { (sheets?.count ?: 0) > 0 } }
+}
+
 /** Glass-only visibility for controls that should react to the translucent sheet treatment. */
 @Composable
-fun isGlassSheetVisible(): Boolean = glassWindowActive() && isModalSheetVisible()
+fun isGlassSheetVisible(): Boolean =
+    (glassWindowActive() || LocalUiStyle.current.usesLodyGlass) && isModalSheetVisible()
+
+internal val LocalInLodyTopBarAction = staticCompositionLocalOf { false }
+
+@Composable
+private fun LodyTopBarCapsuleSlot(
+    startPadding: Dp = 0.dp,
+    endPadding: Dp = 0.dp,
+    content: @Composable () -> Unit,
+) {
+    Layout(
+        content = {
+            Row(
+                modifier = Modifier.lodyFloatingCapsule(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CompositionLocalProvider(LocalInLodyTopBarAction provides true) {
+                    content()
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val startPx = startPadding.roundToPx()
+        val endPx = endPadding.roundToPx()
+        val placeable = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        if (placeable.width <= 0 || placeable.height <= 0) {
+            layout(0, 0) {}
+        } else {
+            layout(placeable.width + startPx + endPx, placeable.height) {
+                placeable.placeRelative(startPx, 0)
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -320,6 +374,30 @@ fun GlassTopAppBar(
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
+    if (LocalUiStyle.current.usesLodyGlass) {
+        TopAppBar(
+            title = title,
+            modifier = modifier.lodyHeaderFade(),
+            navigationIcon = {
+                LodyTopBarCapsuleSlot(startPadding = 8.dp) {
+                    navigationIcon()
+                }
+            },
+            actions = {
+                LodyTopBarCapsuleSlot(endPadding = 8.dp) {
+                    actions()
+                }
+            },
+            expandedHeight = expandedHeight,
+            windowInsets = windowInsets,
+            colors = colors.copy(
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent,
+            ),
+            scrollBehavior = scrollBehavior,
+        )
+        return
+    }
     val transparentBar = glassWindowActive() || com.upcpocket.app.ui.theme.LocalHasCustomBackground.current
     GlassNestedSurface {
         TopAppBar(
@@ -384,6 +462,22 @@ fun GlassAlertDialog(
     }
 }
 
+
+/** A restrained light wash inside the moving native sheet, without a second outline. */
+@Composable
+private fun Modifier.commaSheetLight(): Modifier {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return drawWithCache {
+        val wash = Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.16f to Color.White.copy(alpha = if (dark) 0.045f else 0.08f),
+            0.4f to Color.Transparent,
+            1f to Color.Black.copy(alpha = if (dark) 0.035f else 0.015f),
+        )
+        onDrawBehind { drawRect(wash) }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GlassModalBottomSheet(
@@ -409,6 +503,9 @@ fun GlassModalBottomSheet(
     val glass = glassWindowActive() && useGlass
     val actualSheetState = sheetState ?: rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded)
     val reduced = rememberCampusReducedMotion()
+    val comma = glass && LocalUiStyle.current == UiStyle.COMMA_GLASS
+    val sheetColor = if (comma && containerColor == BottomSheetDefaults.ContainerColor)
+        containerColor.copy(alpha = 0.96f) else containerColor
     if (!reduced && !visible) return
     if (reduced) {
         ReducedGlassSheet(
@@ -416,7 +513,7 @@ fun GlassModalBottomSheet(
             modifier = modifier, skipPartiallyExpanded = skipPartiallyExpanded,
             startExpanded = actualSheetState.currentValue == SheetValue.Expanded,
             sheetMaxWidth = sheetMaxWidth, sheetGesturesEnabled = sheetGesturesEnabled,
-            shape = shape, containerColor = containerColor, contentColor = contentColor,
+            shape = shape, containerColor = sheetColor, contentColor = contentColor,
             tonalElevation = tonalElevation, scrimColor = scrimColor, dragHandle = dragHandle,
             contentWindowInsets = contentWindowInsets, glass = glass, properties = properties, content = content,
         )
@@ -424,26 +521,33 @@ fun GlassModalBottomSheet(
     }
     if (useGlass) RegisterGlassSheetVisibility()
     val sheet: @Composable () -> Unit = {
+        // Apply top insets outside ModalBottomSheet so draggableAnchors measures against a stable
+        // height and avoids M3 1.4.0's consumeWindowInsets(offset) + contentWindowInsets crawl loop.
+        val resolvedInsets = contentWindowInsets()
+        val topInsets = resolvedInsets.only(WindowInsetsSides.Top)
+        val innerInsets = resolvedInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
-            modifier = modifier,
+            modifier = modifier.windowInsetsPadding(topInsets),
             sheetState = actualSheetState,
             sheetMaxWidth = sheetMaxWidth,
             sheetGesturesEnabled = sheetGesturesEnabled,
             shape = shape,
-            containerColor = if (glass && containerColor.alpha > 0f) {
+            containerColor = if (comma) sheetColor else if (glass && containerColor.alpha > 0f) {
                 containerColor.copy(alpha = 0.96f)
             } else containerColor,
             contentColor = contentColor,
             tonalElevation = if (glass) 0.dp else tonalElevation,
             scrimColor = scrimColor,
             dragHandle = dragHandle,
-            contentWindowInsets = contentWindowInsets,
+            contentWindowInsets = { innerInsets },
             properties = properties,
         ) {
             // The native sheet positions its surface after applying the caller's modifier.
             // Draw the sheen inside the translated surface, beneath the sheet's own controls.
-            if (glass && containerColor.alpha > 0f) {
+            if (comma && containerColor.alpha > 0f) {
+                Column(Modifier.fillMaxWidth().commaSheetLight(), content = content)
+            } else if (glass && !comma && containerColor.alpha > 0f) {
                 val reveal = rememberWindowReveal(
                     key = actualSheetState,
                     active = actualSheetState.targetValue != SheetValue.Hidden || actualSheetState.isVisible,
@@ -519,6 +623,19 @@ fun GlassDropdownMenu(
     useGlass: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalUiStyle.current.usesLodyGlass && useGlass) {
+        LodyGlassDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = onDismissRequest,
+            modifier = modifier,
+            offset = offset,
+            shape = RoundedCornerShape(22.dp),
+            properties = properties,
+            scrollState = scrollState,
+            content = content,
+        )
+        return
+    }
     val glass = glassWindowActive() && useGlass
     ReducedGlassMenu(expanded, onDismissRequest, modifier, offset, scrollState, properties,
         shape, containerColor, tonalElevation, shadowElevation, border, glass, content)
@@ -536,6 +653,11 @@ fun GlassDropdownMenuItem(
     contentPadding: PaddingValues = MenuDefaults.DropdownMenuItemContentPadding,
     interactionSource: MutableInteractionSource? = null,
 ) {
+    val resolvedColors = if (LocalUiStyle.current.usesLodyGlass && colors == MenuDefaults.itemColors()) {
+        lodyGlassMenuItemColors()
+    } else {
+        colors
+    }
     val menuMotion = LocalMenuMotion.current
     val glass = glassWindowActive() && (menuMotion?.glass != false)
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
@@ -591,7 +713,7 @@ fun GlassDropdownMenuItem(
     GlassNestedSurface {
         DropdownMenuItem(
             text = text, onClick = onClick, modifier = decoration, leadingIcon = leadingIcon,
-            trailingIcon = trailingIcon, enabled = enabled, colors = colors,
+            trailingIcon = trailingIcon, enabled = enabled, colors = resolvedColors,
             contentPadding = contentPadding, interactionSource = interactions,
         )
     }
@@ -962,11 +1084,14 @@ private fun ReducedGlassSheet(
                                 paneTitle = "底部面板"
                                 traversalIndex = 0f
                             },
-                        shape = shape, color = if (glass && containerColor.alpha > 0f)
+                        shape = shape, color = if (glass && LocalUiStyle.current != UiStyle.COMMA_GLASS && containerColor.alpha > 0f)
                             containerColor.copy(alpha = 0.96f) else containerColor,
                         contentColor = contentColor, tonalElevation = if (glass) 0.dp else tonalElevation,
                     ) {
-                        Column(Modifier.windowInsetsPadding(contentWindowInsets())) {
+                        Column(Modifier.windowInsetsPadding(contentWindowInsets()).then(
+                            if (glass && LocalUiStyle.current == UiStyle.COMMA_GLASS && containerColor.alpha > 0f)
+                                Modifier.commaSheetLight() else Modifier,
+                        )) {
                             if (dragHandle != null) {
                                 Box(
                                     Modifier.fillMaxWidth().clickable(enabled = interactive && sheetGesturesEnabled) {

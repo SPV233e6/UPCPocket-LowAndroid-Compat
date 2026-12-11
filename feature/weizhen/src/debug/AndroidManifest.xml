@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Synthetic test entry, excluded from release. No saved school account access. -->
+        <activity android:name="com.upcpocket.app.weizhen.WeizhenCompatHarnessActivity" android:exported="true" />
+        <activity android:name="com.upcpocket.app.weizhen.WeizhenPageHarnessActivity" android:exported="true" />
+    </application>
+</manifest>

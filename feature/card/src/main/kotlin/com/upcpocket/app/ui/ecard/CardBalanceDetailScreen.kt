@@ -109,7 +109,9 @@ import com.upcpocket.app.data.ecard.DirectCardBalanceSample
 import com.upcpocket.app.data.ecard.DirectCardSnapshot
 import com.upcpocket.app.designsystem.R as DesignSystemR
 import com.upcpocket.app.designsystem.UiStyle
+import com.upcpocket.app.designsystem.usesLodyGlass
 import com.upcpocket.app.designsystem.sanitizeCustomBackgroundOpacity
+import com.upcpocket.app.ui.components.lody.LodyGlassScaffold
 import com.upcpocket.app.platform.RefreshInvalidatedException
 import com.upcpocket.app.plugin.ui.LocalPluginPageActive
 import com.upcpocket.app.ui.theme.LocalCustomCardBackground
@@ -518,7 +520,7 @@ fun CardBalanceDetailScreen(
                         beginInteractiveLogin(client, expectedBinding, expectedEpoch, requestedMonths)
                     } else {
                         failedMonths = failedMonths + requestedMonthSet
-                        monthlyMessage = "学校需要网页验证，但当前未提供网页登录入口。"
+                        monthlyMessage = "校园卡登录未完成，当前未提供网页登录入口，可尝试学校微信企业号 → 校园卡服务大厅。"
                     }
                 } else if (failure.reason !in setOf(
                         CardHistoryFailure.ACCOUNT_CHANGED,
@@ -746,12 +748,17 @@ fun CardBalanceDetailScreen(
             is CardCacheRead.Ready -> null
         }
     }
-    val allSamples = if (currentBindingReady && !localCacheCleared) {
-        cacheSnapshot.samples.readyValueOrNull().orEmpty().sortedBy { it.fetchedAt }
-    } else {
-        emptyList()
+    val allSamples = remember(currentBindingReady, localCacheCleared, cacheSnapshot.samples) {
+        if (currentBindingReady && !localCacheCleared) {
+            cacheSnapshot.samples.readyValueOrNull().orEmpty().sortedBy { it.fetchedAt }
+        } else {
+            emptyList()
+        }
     }
-    val visibleSamples = visibleTrendSamples(allSamples, trendRange, System.currentTimeMillis())
+    val nowMinuteBucket = System.currentTimeMillis() / 60_000L
+    val visibleSamples = remember(allSamples, trendRange, nowMinuteBucket) {
+        visibleTrendSamples(allSamples, trendRange, System.currentTimeMillis())
+    }
     val monthlyReadMessage = when {
         !currentBindingReady -> null
         clearingCache -> "正在清理缓存，旧月度汇总已隐藏。"
@@ -776,9 +783,11 @@ fun CardBalanceDetailScreen(
     val monthlyReadAllowsSync = cacheSnapshot.summaries is CardCacheRead.Ready
     val canSyncMonths = historyClient != null && currentBindingReady && !localCacheCleared &&
         !clearingCache && monthlyReadAllowsSync
+    val lodyGlass = LocalUiStyle.current.usesLodyGlass
     CampusScrollTitleHost(scrollTitle) {
-        Scaffold(
+        LodyGlassScaffold(
             containerColor = com.upcpocket.app.ui.theme.appScaffoldContainerColor(),
+            backdropActive = pageActive,
             topBar = {
                 GlassTopAppBar(
                     modifier = Modifier.campusScrollTitleToolbar(scrollTitle),
@@ -817,7 +826,7 @@ fun CardBalanceDetailScreen(
                                 Icon(Icons.Filled.MoreVert, contentDescription = "更多操作")
                             }
                             DropdownMenu(
-                                useGlass = false,
+                                useGlass = lodyGlass,
                                 expanded = menuExpanded,
                                 onDismissRequest = { menuExpanded = false },
                             ) {
@@ -857,8 +866,13 @@ fun CardBalanceDetailScreen(
         ) { innerPadding ->
             LazyColumn(
                 state = scrollState,
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 32.dp),
+                modifier = Modifier.fillMaxSize().then(if (lodyGlass) Modifier else Modifier.padding(innerPadding)),
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = (if (lodyGlass) innerPadding.calculateTopPadding() else 0.dp) + 12.dp,
+                    bottom = (if (lodyGlass) innerPadding.calculateBottomPadding() else 0.dp) + 32.dp,
+                ),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 item(key = "balance_detail_content", contentType = "balance_detail") {
@@ -1051,13 +1065,13 @@ fun CardBalanceDetailScreen(
             client = checkNotNull(historyClient),
             attempt = login.attempt,
             onSuccess = {
-                if (isCurrentCardCacheOperation(service, login.binding, login.businessEpoch)) {
+                if (loginAttempt?.attempt?.id == login.attempt.id && isCurrentCardCacheOperation(service, login.binding, login.businessEpoch)) {
                     loginAttempt = null
                     syncVisibleMonths(login.months)
                 }
             },
             onFailure = { reason ->
-                if (isCurrentCardCacheOperation(service, login.binding, login.businessEpoch)) {
+                if (loginAttempt?.attempt?.id == login.attempt.id && isCurrentCardCacheOperation(service, login.binding, login.businessEpoch)) {
                     loginAttempt = null
                     if (reason !in setOf(
                             CardHistoryFailure.ACCOUNT_CHANGED,
@@ -1071,6 +1085,7 @@ fun CardBalanceDetailScreen(
                         CardHistoryFailure.ACCOUNT_UNAVAILABLE -> null
                         CardHistoryFailure.NETWORK -> "学校服务暂时无法连接，请稍后重试。"
                         CardHistoryFailure.PROTOCOL -> "学校登录结果未通过校验，请重新开始网页登录。"
+                        CardHistoryFailure.IDENTITY_MISMATCH -> "学校返回的学号与当前账号不一致，请核对学校账号。"
                         CardHistoryFailure.INVALID_CREDENTIALS -> "学校未完成登录，请检查学校账号后重试。"
                         CardHistoryFailure.ACCESS_DENIED -> "学校暂不允许登录，请稍后再试。"
                         CardHistoryFailure.UPSTREAM -> "学校登录服务暂不可用，请稍后重试。"
@@ -1079,11 +1094,12 @@ fun CardBalanceDetailScreen(
                 }
             },
             onClose = {
-                historyClient.cancelInteractiveLogin(login.attempt.id)
-                loginAttempt = null
-                if (isCurrentCardCacheOperation(service, login.binding, login.businessEpoch)) {
-                    failedMonths = failedMonths + login.months
-                    monthlyMessage = "已取消学校验证，月度消费未同步。"
+                if (loginAttempt?.attempt?.id == login.attempt.id) {
+                    loginAttempt = null
+                    if (isCurrentCardCacheOperation(service, login.binding, login.businessEpoch)) {
+                        failedMonths = failedMonths + login.months
+                        monthlyMessage = "已取消学校验证，月度消费未同步。"
+                    }
                 }
             },
         )
@@ -1106,6 +1122,7 @@ private fun BalanceHeroCard(
 ) {
     val dark = isDarkTheme()
     val isUpc = LocalUiStyle.current == UiStyle.UPC
+    val isCommaGlass = LocalUiStyle.current == UiStyle.COMMA_GLASS
     val customCardBackground = LocalCustomCardBackground.current
     val hasCustomCardBackground = customCardBackground != null
     val shape = MaterialTheme.shapes.large
@@ -1115,6 +1132,7 @@ private fun BalanceHeroCard(
                 listOf(Color(0xFF0E1D2F), Color(0xFF132433), Color(0xFF14181F)),
             ),
         )
+        isCommaGlass -> Modifier
         isUpc -> {
             if (dark) {
                 Modifier.background(
@@ -1141,23 +1159,27 @@ private fun BalanceHeroCard(
     }
     val primaryTextColor = when {
         hasCustomCardBackground -> Color.White
+        isCommaGlass -> MaterialTheme.colorScheme.onSurface
         isUpc && dark -> MaterialTheme.colorScheme.onSurface
         isUpc -> UPC_BRAND_BLUE
         else -> Color.White
     }
     val secondaryTextColor = when {
         hasCustomCardBackground -> Color.White.copy(alpha = 0.90f)
+        isCommaGlass -> MaterialTheme.colorScheme.onSurfaceVariant
         isUpc -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> Color.White.copy(alpha = 0.92f)
     }
     val currencySymbolColor = when {
         hasCustomCardBackground -> Color.White.copy(alpha = 0.92f)
+        isCommaGlass -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
         isUpc && dark -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
         isUpc -> UPC_BRAND_BLUE.copy(alpha = 0.80f)
         else -> Color.White.copy(alpha = 0.92f)
     }
     val refreshTint = when {
         hasCustomCardBackground -> Color.White
+        isCommaGlass -> MaterialTheme.colorScheme.primary
         isUpc -> MaterialTheme.colorScheme.primary
         else -> Color.White
     }
@@ -1170,6 +1192,7 @@ private fun BalanceHeroCard(
     }
     val pillBackground = when {
         hasCustomCardBackground -> Color.Black.copy(alpha = 0.30f)
+        isCommaGlass -> MaterialTheme.colorScheme.secondaryContainer
         isUpc && dark -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
         isUpc -> MaterialTheme.colorScheme.secondaryContainer
         else -> Color.White.copy(alpha = 0.16f)
@@ -1194,11 +1217,12 @@ private fun BalanceHeroCard(
     }
     val pillTextColor = when {
         hasCustomCardBackground -> Color.White
+        isCommaGlass -> MaterialTheme.colorScheme.onSecondaryContainer
         isUpc && dark -> MaterialTheme.colorScheme.onSecondaryContainer
         isUpc -> UPC_BRAND_BLUE
         else -> Color.White
     }
-    val messageColor = if (isUpc && !hasCustomCardBackground) MaterialTheme.colorScheme.error else Color.White
+    val messageColor = if ((isUpc || isCommaGlass) && !hasCustomCardBackground) MaterialTheme.colorScheme.error else Color.White
     val visible = snapshot?.takeIf { availability == CardBindingAvailability.READY }
     val visibleFetchedAt = visible?.let { formatCardTimestamp(it.fetchedAt, currentMonth) }
     val statusText = when {
@@ -1258,7 +1282,7 @@ private fun BalanceHeroCard(
                         .graphicsLayer { alpha = if (dark) 0.10f else 0.065f }
                         .testTag("card_balance_upc_emblem"),
                 )
-            } else {
+            } else if (!isCommaGlass) {
                 Canvas(Modifier.matchParentSize()) {
                     drawCircle(
                         color = Color.White.copy(alpha = if (dark) 0.10f else 0.13f),
@@ -1947,12 +1971,13 @@ private fun syncProgressLabel(progress: Pair<Int, Int>?): String =
 private fun cardHistoryFailureMessage(reason: CardHistoryFailure): String = when (reason) {
     CardHistoryFailure.NETWORK -> "学校服务暂时无法连接，请稍后重试。"
     CardHistoryFailure.PROTOCOL -> "学校返回的数据暂不可用，已保留已有汇总。"
+    CardHistoryFailure.IDENTITY_MISMATCH -> "学校返回的学号与当前账号不一致，请核对学校账号。"
     CardHistoryFailure.AUTHENTICATION,
     CardHistoryFailure.INVALID_CREDENTIALS -> "学校账号未通过校验，请检查学校账号。"
     CardHistoryFailure.LOGIN_REQUIRED -> "学校会话已过期，请再点同步重试。"
     CardHistoryFailure.ACCESS_DENIED -> "学校暂不允许查询，请稍后再试。"
     CardHistoryFailure.UPSTREAM -> "学校服务暂不可用，请稍后重试。"
-    CardHistoryFailure.INTERACTION_REQUIRED -> "请在学校页面继续验证。"
+    CardHistoryFailure.INTERACTION_REQUIRED -> "校园卡登录未完成，可尝试学校网页登录。"
     CardHistoryFailure.ACCOUNT_CHANGED,
     CardHistoryFailure.ACCOUNT_UNAVAILABLE -> "学校账号已变化，请确认当前账号后重试。"
 }

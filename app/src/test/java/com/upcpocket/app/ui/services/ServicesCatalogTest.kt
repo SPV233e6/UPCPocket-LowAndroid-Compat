@@ -36,6 +36,40 @@ class ServicesCatalogTest {
     }
 
     @Test
+    fun officialBrowserDestinationsRemainExact() {
+        val expected = mapOf(
+            "校历" to "https://jwc.upc.edu.cn/603/list.htm",
+            "学校成绩网页" to "https://app.upc.edu.cn/site/score/index",
+            "教务系统" to "https://jwxt.upc.edu.cn/jsxsd/framework/xsMainV.htmlx",
+            "数字石大" to "https://i.upc.edu.cn/",
+            "教务处官网" to "https://jwc.upc.edu.cn/",
+            "学院官网" to "https://www.upc.edu.cn/jxkydw.htm",
+            "课表" to "https://app.upc.edu.cn/site/weekschedule/index",
+            "空闲教室" to "https://app.upc.edu.cn/freeclass/wap/default/all",
+            "图书馆座位系统" to "https://libspace.upc.edu.cn/libseat/",
+            "唐岛湾剩余电量" to "http://dfcz.upc.edu.cn/ShiYou/Default.aspx",
+        )
+        expected.forEach { (title, url) ->
+            val link = OfficialWebCatalog.all.single { it.title == title }
+            assertEquals(url, link.url)
+            assertEquals(url, OfficialWebCatalog.browserIntent(link).dataString)
+        }
+    }
+
+    @Test
+    fun guzhenkouRequiresInputBeforeBrowserIntent() {
+        val link = OfficialWebCatalog.all.single { it.serviceId == OfficialWebCatalog.GUZHENKOU_POWER_SERVICE_ID }
+        assertEquals("古镇口西区本科生", link.subtitle)
+        assertEquals("http://shny.upc.edu.cn/ydd/sydxPay/payMobile?openId=", link.url)
+        try {
+            OfficialWebCatalog.browserIntent(link)
+            throw AssertionError("Empty student ID must not open the browser")
+        } catch (_: IllegalArgumentException) {
+            // The shared handoff collects input before opening the browser.
+        }
+    }
+
+    @Test
     fun `all service entries carry non-general categories and valid pages`() {
         val entries = AppGraph.ui.entriesIn(UiSurface.HOME_SERVICES, UiSurface.SERVICE_DIRECTORY)
         assertTrue(entries.isNotEmpty())

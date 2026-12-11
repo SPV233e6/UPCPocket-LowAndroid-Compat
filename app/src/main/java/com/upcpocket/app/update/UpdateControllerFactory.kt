@@ -7,6 +7,7 @@ import com.upcpocket.app.BuildConfig
 import java.io.File
 import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 private const val UPDATE_LOG_TAG = "UPCUpdate"
 
@@ -28,6 +29,8 @@ object UpdateControllerFactory {
             installedVersionCode = BuildConfig.VERSION_CODE,
             installedVersionName = BuildConfig.VERSION_NAME,
             sdkInt = Build.VERSION.SDK_INT,
+            expectedPackageName = if (sources.singleOrNull()?.id == UpdateSources.TEST_ID)
+                BuildConfig.APPLICATION_ID else UpdateManifestParser.PACKAGE_NAME,
             onStage = { sourceId, stage, result, status, elapsed ->
                 // 只固定记录线路 ID/阶段/结果/耗时/HTTP 状态，不记录 URL/query/文件路径。
                 Log.d(
@@ -64,6 +67,7 @@ object UpdateControllerFactory {
             apkVerifier = apkVerifier,
             installer = installer,
             clock = Clock.systemDefaultZone(),
+            ioDispatcher = Dispatchers.IO,
         )
     }
 }

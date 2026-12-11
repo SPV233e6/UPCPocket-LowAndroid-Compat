@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -37,12 +37,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -59,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.upcpocket.app.designsystem.UiStyle
+import com.upcpocket.app.designsystem.usesGlassMaterials
 import com.upcpocket.app.ui.theme.LocalUiStyle
 import java.time.LocalDate
 import java.time.LocalTime
@@ -162,17 +166,19 @@ fun CampusWheelDateTimePickerDialog(
     confirmTestTag: String? = null,
     dismissTestTag: String? = null,
 ) {
-    val safeYearRange = remember(yearRange, initialDate) {
-        val start = minOf(yearRange.first, initialDate.year)
-        val end = maxOf(yearRange.last, initialDate.year)
+    // Callers mount the picker for one edit session. Keep that session's seed and draft on recreation.
+    val seedYear = rememberSaveable { initialDate.year }
+    val safeYearRange = remember(yearRange, seedYear) {
+        val start = minOf(yearRange.first, seedYear)
+        val end = maxOf(yearRange.last, seedYear)
         start..end
     }
-    var activeTab by remember(initialTab) { mutableStateOf(initialTab) }
-    var selectedYear by remember(initialDate) { mutableIntStateOf(initialDate.year) }
-    var selectedMonth by remember(initialDate) { mutableIntStateOf(initialDate.monthValue) }
-    var selectedDay by remember(initialDate) { mutableIntStateOf(initialDate.dayOfMonth) }
-    var selectedHour by remember(initialTime) { mutableIntStateOf(initialTime.hour) }
-    var selectedMinute by remember(initialTime) { mutableIntStateOf(initialTime.minute) }
+    var activeTab by rememberSaveable { mutableStateOf(initialTab) }
+    var selectedYear by rememberSaveable { mutableIntStateOf(initialDate.year) }
+    var selectedMonth by rememberSaveable { mutableIntStateOf(initialDate.monthValue) }
+    var selectedDay by rememberSaveable { mutableIntStateOf(initialDate.dayOfMonth) }
+    var selectedHour by rememberSaveable { mutableIntStateOf(initialTime.hour) }
+    var selectedMinute by rememberSaveable { mutableIntStateOf(initialTime.minute) }
 
     val daysInMonth = remember(selectedYear, selectedMonth) {
         YearMonth.of(selectedYear, selectedMonth).lengthOfMonth()
@@ -188,7 +194,7 @@ fun CampusWheelDateTimePickerDialog(
     val hours = remember { (0..23).toList() }
     val minutes = remember { (0..59).toList() }
 
-    val glass = LocalUiStyle.current == UiStyle.LIQUID_GLASS
+    val glass = LocalUiStyle.current.usesGlassMaterials
     val dismissRequest = rememberSingleDialogDismissRequest(visible, onDismissRequest)
     val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
 
@@ -412,6 +418,7 @@ fun CampusWheelDateTimePickerDialog(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
+                                        .dateTimeGlassControl(RoundedCornerShape(14.dp))
                                         .clip(RoundedCornerShape(14.dp))
                                         .clickable(
                                             role = Role.Button,
@@ -439,6 +446,7 @@ fun CampusWheelDateTimePickerDialog(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
+                                        .dateTimeGlassControl(RoundedCornerShape(14.dp))
                                         .clip(RoundedCornerShape(14.dp))
                                         .clickable(
                                             role = Role.Button,
@@ -469,6 +477,16 @@ fun CampusWheelDateTimePickerDialog(
     }
 }
 
+/** A static control surface; interaction and semantics remain on the existing component. */
+@Composable
+private fun Modifier.dateTimeGlassControl(shape: Shape, selected: Boolean = false): Modifier {
+    if (LocalUiStyle.current != UiStyle.COMMA_GLASS) return this
+    val neutral = commaControlBacking()
+    val backing = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f).compositeOver(neutral)
+        else neutral
+    return background(backing, shape).commaControlGlassPane(shape, MaterialTheme.colorScheme.surfaceContainerHigh)
+}
+
 @Composable
 private fun DateTimeCapsulePill(
     text: String,
@@ -478,13 +496,15 @@ private fun DateTimeCapsulePill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val comma = LocalUiStyle.current == UiStyle.COMMA_GLASS && enabled
     Surface(
         modifier = modifier
+            .then(if (comma) Modifier.dateTimeGlassControl(CircleShape) else Modifier)
             .clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         shape = CircleShape,
-        color = containerColor,
-        contentColor = contentColor,
+        color = if (comma) Color.Transparent else containerColor,
+        contentColor = if (comma) MaterialTheme.colorScheme.onSurface else contentColor,
     ) {
         Text(
             text = text,
@@ -509,18 +529,22 @@ private fun DateTimeTabPill(
     } else {
         MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f)
     }
-    val contentColor = if (selected) {
+    val comma = LocalUiStyle.current == UiStyle.COMMA_GLASS
+    val contentColor = if (comma) {
+        MaterialTheme.colorScheme.onSurface
+    } else if (selected) {
         MaterialTheme.colorScheme.onPrimary
     } else {
         MaterialTheme.colorScheme.onSurface
     }
     Surface(
         modifier = modifier
+            .then(if (comma) Modifier.dateTimeGlassControl(CircleShape, selected) else Modifier)
             .clip(CircleShape)
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { this.selected = selected },
         shape = CircleShape,
-        color = containerColor,
+        color = if (comma) Color.Transparent else containerColor,
         contentColor = contentColor,
     ) {
         Text(
@@ -547,16 +571,17 @@ private fun <T> WheelColumn(
     if (items.isEmpty()) return
     val size = items.size
     val virtualCount = if (circular) size * WHEEL_CIRCULAR_CYCLES else size
-    val initialVirtualIndex = remember(size, circular) {
+    // Recreate the viewport from the saved draft, including when the day range changes.
+    val listState = remember(size, circular) {
         val clamped = selectedIndex.coerceIn(0, size - 1)
-        if (circular) {
+        val initialVirtualIndex = if (circular) {
             val mid = (virtualCount / 2) - ((virtualCount / 2) % size)
             mid + clamped
         } else {
             clamped
         }
+        LazyListState(firstVisibleItemIndex = initialVirtualIndex)
     }
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialVirtualIndex)
     val flingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -590,13 +615,17 @@ private fun <T> WheelColumn(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier.fillMaxHeight(),
     ) {
-        items(count = virtualCount) { virtualIndex ->
+        items(
+            count = virtualCount,
+            contentType = { "wheel_item" },
+        ) { virtualIndex ->
             val actualIndex = virtualIndex % size
             val isSelected = virtualIndex == centeredVirtualIndex
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(itemHeight)
+                    .semantics { selected = isSelected }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

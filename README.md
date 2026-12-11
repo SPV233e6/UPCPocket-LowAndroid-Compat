@@ -4,15 +4,27 @@
 
 基于 [UPC Pocket](https://github.com/dlam12138/UPCPocket)，最低支持 **Android 9（API 28）**。
 
-[**下载兼容版 APK**](https://github.com/SPV233e6/UPCPocket-LowAndroid-Compat/releases) · [2.2.0 兼容方案与验收](docs/releases/2.2.0/COMPAT.md) · [上游用户手册](https://github.com/dlam12138/UPCPocket/blob/v2.2.0/docs/USER-GUIDE.md) · [上游隐私说明](https://github.com/dlam12138/UPCPocket/blob/v2.2.0/docs/PRIVACY.md)
+[**下载兼容版 APK**](https://github.com/SPV233e6/UPCPocket-LowAndroid-Compat/releases) · [2.2.1 兼容方案](docs/releases/2.2.1/COMPAT.md) · [上游用户手册](https://github.com/dlam12138/UPCPocket/blob/v2.2.1/docs/USER-GUIDE.md) · [上游隐私说明](https://github.com/dlam12138/UPCPocket/blob/v2.2.1/docs/PRIVACY.md)
 
 </div>
 
 开发资料按版本归档，目录及共用文件说明见[开发文档索引](docs/README.md)。
 
-当前源码基于上游 **2.2.0**，兼容版版本号为 `2.2.0-api28`（56）。校园网追加测试及 12-07 人工验收已收尾，保留下文列出的已知问题。详见[人工验收清单](docs/releases/2.2.0/MANUAL.md)及[追加验收](docs/releases/2.2.0/CAMPUS.md)；已公开发布的版本与下载附件以本仓库 Releases 为准。
+当前源码基于上游 **2.2.1**，兼容版版本号为 `2.2.1-api28`（67）。已公开发布的版本与下载附件以本仓库 Releases 为准；本地构建完成不代表已经发布。
 
-## 2.2.0 更新
+## 2.2.1 更新
+
+- 同步液态玻璃、晶透玻璃和大屏多栏布局。Android 9–11 使用静态半透明材质，保留普通动画、底栏拖动切页和触感反馈。
+- 新增惟真学堂课程进度与本地待办、课堂派/学习通/标准雨课堂的离线作业清单。惟真同步需要本人学校账号；WebView 原生隔离清理能力不足时使用独立进程和专用目录回退。
+- 同步双校区电量、双表历史趋势、空闲教室与全天课表、校园卡识别和诊断、培养方案修正、诗句及 QQ 群入口。
+- 保留上游图片、资源及性能优化，修复旧系统着色器类加载和安装会话 API 兼容问题。
+- 关于页提供兼容仓库发布页、当前版本 APK 下载/复制链接及校验文件入口，继续手动覆盖更新。
+
+最终收尾包含四风格导航、底栏触感与 WebView 隔离清理修复；资源范围及单门 11 秒时限保持原版。真实测试、条件受限项和交付身份见 [最终说明](docs/releases/2.2.1/FINAL.md)。
+
+初轮自动测试 2,077 项：2,075 通过、0 失败、2 项真实网络用例跳过。模拟器结果和未测边界见[兼容说明](docs/releases/2.2.1/COMPAT.md)。旧版已知问题没有未经证实地关闭。
+
+## 2.2.0 历史更新
 
 | 功能 | 变化 |
 | --- | --- |
@@ -45,13 +57,13 @@
 
 API 28/29 的验证不能代替所有机型验收。提醒是否准时还受系统通知权限及厂商后台管理影响；校园网未通过项和需要人工核验的项目单独列在[验收记录](docs/releases/2.2.0/COMPAT.md)。
 
-最终 Release、模块边界和签名检查通过；1,933 项测试中 1,931 通过、2 项真实网络用例跳过。已在 API 28 模拟器及鸿蒙 3 / API 29 真机验证安装、离线缓存、主题、弹层、课表组件及 USB 供电解锁条件下自然跨午夜换日。人工续测确认唐岛湾预约/取消及记录、成绩对账、课表与组件、余额/电量、普通锁屏提醒、定位路线查询和大字体所测页面正常。
+以下为 **2.2.0 历史验收**，不是 2.2.1 实机结论：Release、模块边界和签名检查通过；1,933 项测试中 1,931 通过、2 项真实网络用例跳过。已在 API 28 模拟器及鸿蒙 3 / API 29 真机验证安装、离线缓存、主题、弹层、课表组件及 USB 供电解锁条件下自然跨午夜换日。人工续测确认唐岛湾预约/取消及记录、成绩对账、课表与组件、余额/电量、普通锁屏提醒、定位路线查询和大字体所测页面正常。
 
 **已知未通过：** 超星东区预约验证页闪回、求是提交后退出登录、e站通在办加载失败，以及重启后锁屏提醒延迟至手动解锁（启动管理三项已开启）。另有求是外层余座跨日数字不变的显示疑点。流水/充值按维护者接口关闭反馈跳过，月度受阻；隔夜、锁屏跨午夜及现场签到跳过，其他实体机未覆盖。完整条件见[人工验收清单](docs/releases/2.2.0/MANUAL.md)，不代表所有校园服务通过。
 
 ## 构建
 
-本轮使用 JDK 21、Android SDK 36、Gradle 8.13、AGP 8.13.2；Java/Kotlin 编译目标为 17。运行时依赖沿用上游 2.2.0 的版本，构建工具链保留已验证的兼容版组合。
+本轮使用 JDK 21、Android SDK 36、Gradle 8.13、AGP 8.13.2；Java/Kotlin 编译目标为 17。运行时依赖同步上游 2.2.1，构建工具链保留已验证的兼容版组合。
 
 在仓库根目录配置本机 `local.properties` 的 `sdk.dir`，然后执行：
 
@@ -60,13 +72,13 @@ API 28/29 的验证不能代替所有机型验收。提醒是否准时还受系�
 .\gradlew.bat testDebugUnitTest :core:account-api:test :core:plugin-api:test :core:plugin-runtime:test
 ```
 
-调试 APK 位于 `app/build/outputs/apk/debug/`。没有发行密钥时，调试签名不能覆盖用户的发行版，请使用独立测试设备或模拟器。
+调试 APK 位于 `app/build/outputs/apk/debug/`，包名带 `.debug` 并使用开发签名，与发行版并存。覆盖升级测试须使用同长期签名的 Release，不能卸载或清空用户数据绕过签名问题。
 
 Release 需要仓库外长期签名密钥，以及本机忽略的 `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`）。配置后运行 `.\gradlew.bat :app:assembleRelease`。密钥及密码不得提交。发布前应对同一份 APK 完成证书、版本、最低系统及真机验收。
 
 ## 许可与致谢
 
-基于 [UPC Pocket](https://github.com/dlam12138/UPCPocket) 和 [ZZUPocket](https://github.com/3beuml/ZZUPocket) 演进，保留上游版权与 [MIT 许可证](LICENSE)。兼容版由 SPV233e6 独立维护与分发。
+基于 [UPC Pocket](https://github.com/dlam12138/UPCPocket) 演进，2.2.1 同步上游 [AGPL-3.0 许可证](LICENSE)，保留 Comma、Kyant、Lody、UPCPocketCore、[ZZUPocket](https://github.com/3beuml/ZZUPocket) 等第三方版权及各自许可声明。兼容版由 SPV233e6 独立维护与分发。
 
 校园地图及派生路网使用 © OpenStreetMap contributors 数据，按 ODbL 1.0 分发。[地图数据来源与许可](https://github.com/dlam12138/UPCPocket/blob/v2.2.0/docs/adr/007-offline-campus-navigation.md)
 

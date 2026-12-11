@@ -73,11 +73,14 @@ import com.upcpocket.app.designsystem.MAX_CUSTOM_BACKGROUND_OPACITY
 import com.upcpocket.app.designsystem.MIN_CUSTOM_BACKGROUND_OPACITY
 import com.upcpocket.app.designsystem.ThemePreset
 import com.upcpocket.app.designsystem.UiStyle
+import com.upcpocket.app.designsystem.usesLodyGlass
 import com.upcpocket.app.ui.components.CampusFilterChip
 import com.upcpocket.app.ui.components.CampusIconButton as IconButton
 import com.upcpocket.app.ui.components.CampusTopAppBar
 import com.upcpocket.app.ui.components.GlassCard
 import com.upcpocket.app.ui.components.GlassSurface as Surface
+import com.upcpocket.app.ui.components.lody.LodyGlassScaffold
+import com.upcpocket.app.ui.theme.LocalUiStyle
 import com.upcpocket.app.ui.theme.MaterialYouScheme
 import com.upcpocket.app.ui.theme.rememberAppColorScheme
 import com.upcpocket.app.ui.theme.appScaffoldContainerColor
@@ -109,7 +112,8 @@ private fun DarkMode.label(): String = when (this) {
 
 private fun UiStyle.label(): String = when (this) {
     UiStyle.MATERIAL3 -> "Material 3"
-    UiStyle.LIQUID_GLASS -> "轻量玻璃"
+    UiStyle.COMMA_GLASS -> "液态玻璃"
+    UiStyle.LODY_GLASS -> "晶透玻璃"
     UiStyle.UPC -> "石油大学"
 }
 
@@ -419,7 +423,8 @@ internal fun AppearanceScreenContent(
         DarkMode.DARK -> true
     }
 
-    Scaffold(
+    val lodyGlass = LocalUiStyle.current.usesLodyGlass
+    LodyGlassScaffold(
         containerColor = appScaffoldContainerColor(),
         topBar = {
             CampusTopAppBar(
@@ -435,9 +440,14 @@ internal fun AppearanceScreenContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .then(if (lodyGlass) Modifier else Modifier.padding(padding))
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
+                .padding(
+                    start = 20.dp,
+                    end = 20.dp,
+                    top = (if (lodyGlass) padding.calculateTopPadding() else 0.dp) + 8.dp,
+                    bottom = (if (lodyGlass) padding.calculateBottomPadding() else 0.dp) + 32.dp,
+                ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(

@@ -8,17 +8,21 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -30,19 +34,28 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialog as MaterialAlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalButton as MaterialFilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalIconButton as MaterialFilledTonalIconButton
+import androidx.compose.material3.IconButton as MaterialIconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextField as MaterialOutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextButton as MaterialTextButton
 import com.upcpocket.app.ui.components.CampusButton
 import com.upcpocket.app.ui.components.CampusFilterChip
+import com.upcpocket.app.ui.components.GlassAlertDialog
+import com.upcpocket.app.ui.components.GlassFilledTonalButton
+import com.upcpocket.app.ui.components.GlassFilledTonalIconButton
+import com.upcpocket.app.ui.components.GlassIconButton
+import com.upcpocket.app.ui.components.GlassOutlinedTextField
+import com.upcpocket.app.ui.components.GlassTextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,11 +65,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -64,11 +80,114 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.upcpocket.app.designsystem.UiStyle
+import com.upcpocket.app.designsystem.usesLodyGlass
+import com.upcpocket.app.ui.components.commaGlassPane
+import com.upcpocket.app.ui.components.lody.LocalLodyBackdrop
+import com.upcpocket.app.ui.components.lody.LocalLodyGlassPage
+import com.upcpocket.app.ui.components.lody.lodyFloatingCapsule
+import com.upcpocket.app.ui.components.lody.lodyFloatingSurface
+import com.upcpocket.app.ui.components.lody.lodyGlassPress
+import com.upcpocket.app.ui.components.lody.rememberLodyBackdrop
+import com.upcpocket.app.ui.components.lody.rememberLodyGlassPress
+import com.upcpocket.app.ui.theme.LocalUiStyle
 import com.upcpocket.app.ui.components.CampusDialogContainer
 import com.upcpocket.app.ui.components.rememberCampusReducedMotion
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+
+
+// Only the liquid-glass style opts into the shared decoration; other styles retain Material defaults.
+@Composable
+internal fun MapIconButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    if (LocalUiStyle.current == UiStyle.COMMA_GLASS) GlassIconButton(onClick = onClick, content = content)
+    else MaterialIconButton(onClick = onClick, content = content)
+}
+
+@Composable
+internal fun MapFilledTonalIconButton(onClick: () -> Unit, enabled: Boolean = true, content: @Composable () -> Unit) {
+    val style = LocalUiStyle.current
+    if (style.usesLodyGlass) {
+        val interactions = remember { MutableInteractionSource() }
+        val glassPress = rememberLodyGlassPress(interactions, enabled = enabled)
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clickable(
+                    interactionSource = interactions,
+                    indication = null,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .lodyGlassPress(glassPress)
+                    .lodyFloatingCapsule(pressAmount = { glassPress.press }),
+                contentAlignment = Alignment.Center,
+            ) {
+                CompositionLocalProvider(
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
+                    content = content,
+                )
+            }
+        }
+    } else if (style == UiStyle.COMMA_GLASS) {
+        GlassFilledTonalIconButton(onClick = onClick, enabled = enabled, content = content)
+    } else {
+        MaterialFilledTonalIconButton(onClick = onClick, enabled = enabled, content = content)
+    }
+}
+
+@Composable
+internal fun MapTextButton(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+    if (LocalUiStyle.current == UiStyle.COMMA_GLASS) GlassTextButton(onClick = onClick, content = content)
+    else MaterialTextButton(onClick = onClick, content = content)
+}
+
+@Composable
+private fun MapFilledTonalButton(
+    onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    if (LocalUiStyle.current == UiStyle.COMMA_GLASS) GlassFilledTonalButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+    else MaterialFilledTonalButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
+}
+
+@Composable
+private fun MapOutlinedTextField(
+    value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean = true, leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null, placeholder: @Composable (() -> Unit)? = null,
+    singleLine: Boolean = false, shape: Shape,
+) {
+    if (LocalUiStyle.current == UiStyle.COMMA_GLASS) {
+        GlassOutlinedTextField(value = value, onValueChange = onValueChange, modifier = modifier, enabled = enabled,
+            leadingIcon = leadingIcon, trailingIcon = trailingIcon, placeholder = placeholder, singleLine = singleLine, shape = shape)
+    } else {
+        MaterialOutlinedTextField(value = value, onValueChange = onValueChange, modifier = modifier, enabled = enabled,
+            leadingIcon = leadingIcon, trailingIcon = trailingIcon, placeholder = placeholder, singleLine = singleLine, shape = shape)
+    }
+}
+
+@Composable
+private fun MapAlertDialog(
+    onDismissRequest: () -> Unit, confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier, dismissButton: @Composable (() -> Unit)? = null,
+    title: @Composable (() -> Unit)? = null, text: @Composable (() -> Unit)? = null, visible: Boolean = true,
+) {
+    if (LocalUiStyle.current == UiStyle.COMMA_GLASS) {
+        GlassAlertDialog(onDismissRequest = onDismissRequest, confirmButton = confirmButton, modifier = modifier,
+            dismissButton = dismissButton, title = title, text = text, visible = visible)
+    } else {
+        MaterialAlertDialog(onDismissRequest = onDismissRequest, confirmButton = confirmButton, modifier = modifier,
+            dismissButton = dismissButton, title = title, text = text)
+    }
+}
 
 private enum class LocationAction { LOCATE, LOCATE_PRECISE, PLAN, NAVIGATE }
 
@@ -216,7 +335,7 @@ internal fun CampusMapScreen(initialCampus: CampusId, requestedPlace: CampusMapP
                         horizontalArrangement = Arrangement.spacedBy(3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = {
+                        MapIconButton(onClick = {
                             if (selectStart || searchFocused && query.isNotBlank()) {
                                 selectStart = false
                                 query = ""
@@ -252,7 +371,7 @@ internal fun CampusMapScreen(initialCampus: CampusId, requestedPlace: CampusMapP
                         }
                     }
                     if (!navigating) {
-                        OutlinedTextField(
+                        MapOutlinedTextField(
                             value = query,
                             onValueChange = { query = it },
                             modifier = Modifier.fillMaxWidth()
@@ -261,7 +380,7 @@ internal fun CampusMapScreen(initialCampus: CampusId, requestedPlace: CampusMapP
                             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                             trailingIcon = if (query.isNotBlank() || selectStart) {
                                 {
-                                    IconButton(onClick = {
+                                    MapIconButton(onClick = {
                                         query = ""
                                         selectStart = false
                                         focusManager.clearFocus()
@@ -279,6 +398,12 @@ internal fun CampusMapScreen(initialCampus: CampusId, requestedPlace: CampusMapP
                     }
                 }
             }
+            val lodyGlass = LocalUiStyle.current.usesLodyGlass
+            val mapBackdrop = rememberLodyBackdrop(scheme.surface, active = lodyGlass && campus != null)
+            CompositionLocalProvider(
+                LocalLodyBackdrop provides mapBackdrop,
+                LocalLodyGlassPage provides scheme.surface,
+            ) {
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when {
                     campus != null -> {
@@ -300,10 +425,21 @@ internal fun CampusMapScreen(initialCampus: CampusId, requestedPlace: CampusMapP
                         )
                         val mapNotice = locationNotice ?: locationStatus.message(state, campus)
                         if (mapNotice != null && !showResults) {
+                            val commaGlass = LocalUiStyle.current == UiStyle.COMMA_GLASS
+                            val noticeShape = RoundedCornerShape(12.dp)
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = scheme.surface,
-                                modifier = Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 10.dp, end = 64.dp),
+                                shape = noticeShape,
+                                color = if (commaGlass || lodyGlass) Color.Transparent else scheme.surface,
+                                contentColor = scheme.onSurface,
+                                modifier = Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 10.dp, end = 64.dp)
+                                    .then(
+                                        when {
+                                            lodyGlass -> Modifier.lodyFloatingSurface(noticeShape)
+                                            commaGlass -> Modifier.background(scheme.surface.copy(alpha = 0.80f), noticeShape)
+                                                .commaGlassPane(noticeShape, scheme.surface)
+                                            else -> Modifier
+                                        },
+                                    ),
                             ) {
                                 Column {
                                     Text(
@@ -311,7 +447,7 @@ internal fun CampusMapScreen(initialCampus: CampusId, requestedPlace: CampusMapP
                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                                     )
                                     if (locationStatus == CampusLocationStatus.APPROXIMATE) {
-                                        TextButton(onClick = { requestLocation(LocationAction.LOCATE_PRECISE) }) {
+                                        MapTextButton(onClick = { requestLocation(LocationAction.LOCATE_PRECISE) }) {
                                             Text("开启精确定位")
                                         }
                                     }
@@ -335,10 +471,11 @@ internal fun CampusMapScreen(initialCampus: CampusId, requestedPlace: CampusMapP
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text("校园地图数据读取失败")
-                        TextButton(onClick = { loadRequest++ }) { Text("重新加载") }
+                        MapTextButton(onClick = { loadRequest++ }) { Text("重新加载") }
                     }
                     else -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 }
+            }
             }
             if (campus != null && (!showResults || selectStart && query.isBlank())) {
                 Surface(color = scheme.surfaceContainer, shape = RoundedCornerShape(topStart = 21.dp, topEnd = 21.dp)) {
@@ -374,32 +511,36 @@ internal fun CampusMapScreen(initialCampus: CampusId, requestedPlace: CampusMapP
         }
     }
     val rationaleDialog: @Composable (Modifier) -> Unit = { dialogModifier ->
-        AlertDialog(
+        MapAlertDialog(
             modifier = dialogModifier,
+            visible = rationale,
             onDismissRequest = { rationale = false; requestedAction = null },
             title = { Text("允许校园地图使用位置") },
             text = { Text("在你打开定位后，校园地图用设备位置确定校内起点并进行前台导航。也可以手动选择起点预览路线。") },
             confirmButton = {
-                TextButton(onClick = { rationale = false; permission.launch(campusLocationPermissions) }) { Text("继续") }
+                MapTextButton(onClick = { rationale = false; permission.launch(campusLocationPermissions) }) { Text("继续") }
             },
             dismissButton = {
-                TextButton(onClick = { rationale = false; requestedAction = null }) { Text("暂不") }
+                MapTextButton(onClick = { rationale = false; requestedAction = null }) { Text("暂不") }
             },
         )
     }
-    if (reducedMotion) {
+    if (LocalUiStyle.current == UiStyle.COMMA_GLASS) {
+        rationaleDialog(Modifier)
+    } else if (reducedMotion) {
         CampusDialogContainer(visible = rationale, content = rationaleDialog)
     } else if (rationale) {
         rationaleDialog(Modifier)
     }
     val deniedLocationDialog: @Composable (Modifier) -> Unit = { dialogModifier ->
-        AlertDialog(
+        MapAlertDialog(
             modifier = dialogModifier,
+            visible = deniedLocation,
             onDismissRequest = { deniedLocation = false },
             title = { Text("在系统设置开启精确定位") },
             text = { Text("可以在应用权限中开启精确位置，也可以回地图手动选择起点。") },
             confirmButton = {
-                TextButton(onClick = {
+                MapTextButton(onClick = {
                     deniedLocation = false
                     val intent = Intent(
                         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -412,10 +553,12 @@ internal fun CampusMapScreen(initialCampus: CampusId, requestedPlace: CampusMapP
                     }
                 }) { Text("打开设置") }
             },
-            dismissButton = { TextButton(onClick = { deniedLocation = false }) { Text("稍后") } },
+            dismissButton = { MapTextButton(onClick = { deniedLocation = false }) { Text("稍后") } },
         )
     }
-    if (reducedMotion) {
+    if (LocalUiStyle.current == UiStyle.COMMA_GLASS) {
+        deniedLocationDialog(Modifier)
+    } else if (reducedMotion) {
         CampusDialogContainer(visible = deniedLocation, content = deniedLocationDialog)
     } else if (deniedLocation) {
         deniedLocationDialog(Modifier)
@@ -441,7 +584,11 @@ private fun MapSearchResults(
             Text("当前校区未找到匹配地点", Modifier.padding(15.dp))
         } else {
             LazyColumn {
-                items(results, key = CampusPlace::id) { place ->
+                items(
+                    items = results,
+                    key = CampusPlace::id,
+                    contentType = { "campus_search_place" },
+                ) { place ->
                     Column(Modifier.fillMaxWidth().clickable { onPlace(place) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
                         Text(place.name, style = MaterialTheme.typography.titleSmall)
                         Text(place.subtitle(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -493,7 +640,11 @@ private fun RoutePlanningPanel(
         state.status == NavigationStatus.NO_ROUTE
     if (related.size > 1 && canChooseRelated) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(related, key = CampusPlace::id) { place ->
+            items(
+                items = related,
+                key = CampusPlace::id,
+                contentType = { "campus_related_place" },
+            ) { place ->
                 CampusFilterChip(selected = place.id == destination.id, onClick = { onPlace(place) }, label = { Text(place.name) })
             }
         }
@@ -506,8 +657,8 @@ private fun RoutePlanningPanel(
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        if (state.manualStart != null) TextButton(onClick = onUsePosition) { Text("用定位") }
-        TextButton(onClick = onChooseStart) { Text("换起点") }
+        if (state.manualStart != null) MapTextButton(onClick = onUsePosition) { Text("用定位") }
+        MapTextButton(onClick = onChooseStart) { Text("换起点") }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         for (mode in TravelMode.entries) {
@@ -516,7 +667,11 @@ private fun RoutePlanningPanel(
     }
     if (state.status == NavigationStatus.READY) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            itemsIndexed(state.routes, key = { _, route -> route.id }) { index, route ->
+            itemsIndexed(
+                items = state.routes,
+                key = { _, route -> route.id },
+                contentType = { _, _ -> "campus_route_card" },
+            ) { index, route ->
                 val current = state.selectedRouteId == route.id
                 Surface(
                     onClick = { onRoute(route.id) },
@@ -552,9 +707,9 @@ private fun RoutePlanningPanel(
         CampusButton(onClick = onNavigate, modifier = Modifier.fillMaxWidth()) { Text("开始导航") }
     } else if (pendingPlan) {
         Text("正在等待精确定位，也可换一个手动起点", style = MaterialTheme.typography.bodySmall)
-        FilledTonalButton(onClick = onCancelPlan, modifier = Modifier.fillMaxWidth()) { Text("取消等待") }
+        MapFilledTonalButton(onClick = onCancelPlan, modifier = Modifier.fillMaxWidth()) { Text("取消等待") }
     } else if (state.status == NavigationStatus.PLANNING) {
-        FilledTonalButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("正在规划路线") }
+        MapFilledTonalButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("正在规划路线") }
     } else {
         state.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         val canPlan = target != null
@@ -584,7 +739,7 @@ private fun NavigationPanel(state: CampusMapState, onStop: () -> Unit, onRetry: 
                 fontWeight = FontWeight.SemiBold,
             )
         }
-        TextButton(onClick = onStop) { Text(if (arrival) "完成" else "结束导航") }
+        MapTextButton(onClick = onStop) { Text(if (arrival) "完成" else "结束导航") }
     }
     guidance?.let {
         Text(
@@ -602,7 +757,7 @@ private fun NavigationPanel(state: CampusMapState, onStop: () -> Unit, onRetry: 
         }
     }
     if (state.status == NavigationStatus.NAVIGATION_NO_ROUTE) {
-        FilledTonalButton(
+        MapFilledTonalButton(
             onClick = onRetry,
             enabled = state.fix?.let { it.usableForCampusNavigation() && state.campus?.contains(it.point) == true } == true,
             modifier = Modifier.fillMaxWidth(),

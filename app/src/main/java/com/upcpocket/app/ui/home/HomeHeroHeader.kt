@@ -4,6 +4,8 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,9 +22,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -37,6 +42,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,7 +52,19 @@ import androidx.compose.ui.unit.sp
 import com.upcpocket.app.R
 import com.upcpocket.app.data.prefs.PreferredCampus
 import com.upcpocket.app.designsystem.UiStyle
+import com.upcpocket.app.designsystem.usesGlassMaterials
+import com.upcpocket.app.designsystem.usesLodyGlass
 import com.upcpocket.app.ui.components.CampusIconButton
+import com.upcpocket.app.ui.components.LocalAdaptiveLayoutInfo
+import com.upcpocket.app.ui.components.WindowWidthClass
+import com.upcpocket.app.ui.components.adaptiveMaxWidth
+import com.upcpocket.app.ui.components.lody.LocalLodyBackdrop
+import com.upcpocket.app.ui.components.lody.lodyBackdropSource
+import com.upcpocket.app.ui.components.lody.lodyFloatingCapsule
+import com.upcpocket.app.ui.components.lody.lodyGlassPress
+import com.upcpocket.app.ui.components.lody.rememberLodyBackdrop
+import com.upcpocket.app.ui.components.lody.rememberLodyGlassPress
+import com.upcpocket.app.ui.theme.LocalHasCustomBackground
 import com.upcpocket.app.ui.theme.LocalUiStyle
 import com.upcpocket.app.ui.theme.UPC_BRAND_BLUE
 import com.upcpocket.app.ui.theme.appScaffoldContainerColor
@@ -66,12 +86,29 @@ internal enum class HomeDayPeriod(
 
 internal enum class UpcBannerScene(
     @param:DrawableRes val drawableRes: Int,
+    @param:DrawableRes val wideDrawableRes: Int,
     val isNight: Boolean,
 ) {
-    TANGDAOWAN_DAY(R.drawable.banner_upc_tangdaowan_day, isNight = false),
-    TANGDAOWAN_NIGHT(R.drawable.banner_upc_tangdaowan_night, isNight = true),
-    GUZHENKOU_DAY(R.drawable.banner_upc_guzhenkou_day, isNight = false),
-    GUZHENKOU_NIGHT(R.drawable.banner_upc_guzhenkou_night, isNight = true),
+    TANGDAOWAN_DAY(
+        drawableRes = R.drawable.banner_upc_tangdaowan_day,
+        wideDrawableRes = R.drawable.banner_upc_tangdaowan_day_wide,
+        isNight = false,
+    ),
+    TANGDAOWAN_NIGHT(
+        drawableRes = R.drawable.banner_upc_tangdaowan_night,
+        wideDrawableRes = R.drawable.banner_upc_tangdaowan_night_wide,
+        isNight = true,
+    ),
+    GUZHENKOU_DAY(
+        drawableRes = R.drawable.banner_upc_guzhenkou_day,
+        wideDrawableRes = R.drawable.banner_upc_guzhenkou_day_wide,
+        isNight = false,
+    ),
+    GUZHENKOU_NIGHT(
+        drawableRes = R.drawable.banner_upc_guzhenkou_night,
+        wideDrawableRes = R.drawable.banner_upc_guzhenkou_night_wide,
+        isNight = true,
+    ),
 }
 
 internal fun selectUpcBannerScene(
@@ -123,7 +160,8 @@ internal fun HomeHeroHeader(
     val statusBarHeight = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val uiStyle = LocalUiStyle.current
     val isUpc = uiStyle == UiStyle.UPC
-    val fadeTargetColor = if (uiStyle == UiStyle.LIQUID_GLASS) null else appScaffoldContainerColor()
+    val isLodyGlass = uiStyle.usesLodyGlass
+    val fadeTargetColor = if (uiStyle.usesGlassMaterials || isLodyGlass) null else appScaffoldContainerColor()
     val isDark = isDarkTheme()
     val isUpcDark = isUpc && isDark
     val bannerScene = if (showIllustration) {
@@ -131,6 +169,11 @@ internal fun HomeHeroHeader(
     } else {
         null
     }
+    val hasCustomBackground = LocalHasCustomBackground.current
+    val heroBackdrop = rememberLodyBackdrop(
+        pageColor = MaterialTheme.colorScheme.surface,
+        active = isLodyGlass && bannerScene != null,
+    )
     val foreground = when {
         bannerScene == null -> MaterialTheme.colorScheme.onSurface
         bannerScene.isNight || isUpcDark -> Color(0xFFF5F8FC)
@@ -141,14 +184,23 @@ internal fun HomeHeroHeader(
         bannerScene.isNight || isUpcDark -> Color(0xFFD4DEE9)
         else -> Color(0xFF1D496E)
     }
-    val height = (if (showIllustration) 162.dp else 118.dp) + statusBarHeight
+    val adaptive = LocalAdaptiveLayoutInfo.current
+    val isTablet = adaptive.widthClass != WindowWidthClass.COMPACT
+    val baseHeight = when (adaptive.widthClass) {
+        WindowWidthClass.COMPACT -> if (showIllustration) 162.dp else 118.dp
+        WindowWidthClass.MEDIUM -> if (showIllustration) 196.dp else 126.dp
+        WindowWidthClass.EXPANDED -> if (showIllustration) 228.dp else 134.dp
+    }
+    val height = baseHeight + statusBarHeight
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = height)
             .then(
-                if (bannerScene == null && isUpc) {
+                if ((uiStyle == UiStyle.COMMA_GLASS || isLodyGlass) && hasCustomBackground) {
+                    Modifier.drawCustomBackgroundHeaderScrim(dark = isDark)
+                } else if (bannerScene == null && isUpc) {
                     Modifier.drawUpcAmbientHeaderWash(dark = isDark)
                 } else {
                     Modifier
@@ -156,16 +208,23 @@ internal fun HomeHeroHeader(
             ),
     ) {
         if (bannerScene != null) {
+            val bannerDrawableRes = if (isTablet) bannerScene.wideDrawableRes else bannerScene.drawableRes
+            val bannerAlignment = if (isTablet) BiasAlignment(0f, -0.10f) else BiasAlignment(0.22f, -1f)
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .drawBannerBottomFade(isUpc = isUpc, fadeTargetColor = fadeTargetColor),
+                    .lodyBackdropSource(heroBackdrop)
+                    .drawBannerBottomFade(
+                        isUpc = isUpc,
+                        isTablet = isTablet,
+                        fadeTargetColor = fadeTargetColor,
+                    ),
             ) {
                 Image(
-                    painter = painterResource(bannerScene.drawableRes),
+                    painter = painterResource(bannerDrawableRes),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    alignment = BiasAlignment(0.22f, -1f),
+                    alignment = bannerAlignment,
                     modifier = Modifier
                         .matchParentSize()
                         .testTag("home_upc_banner"),
@@ -184,12 +243,18 @@ internal fun HomeHeroHeader(
 
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .adaptiveMaxWidth(adaptive.dashboardMaxWidth)
                 .padding(
-                    start = 20.dp,
-                    end = 12.dp,
-                    top = statusBarHeight + 10.dp,
-                    bottom = if (showIllustration) 14.dp else 8.dp,
+                    start = adaptive.horizontalPadding,
+                    end = (adaptive.horizontalPadding - 8.dp).coerceAtLeast(12.dp),
+                    top = statusBarHeight + if (isTablet) 14.dp else 10.dp,
+                    bottom = when {
+                        isTablet && showIllustration -> 20.dp
+                        isTablet -> 12.dp
+                        showIllustration -> 14.dp
+                        else -> 8.dp
+                    },
                 ),
             verticalArrangement = Arrangement.spacedBy(if (showIllustration) 12.dp else 9.dp),
         ) {
@@ -208,17 +273,52 @@ internal fun HomeHeroHeader(
                 )
                 Spacer(Modifier.weight(1f))
                 Spacer(Modifier.size(6.dp))
-                CampusIconButton(
-                    onClick = onOpenSettings,
-                    tonal = false,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Settings,
-                        contentDescription = "设置",
-                        tint = if (bannerScene != null) foreground else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp),
-                    )
+                if (isLodyGlass) {
+                    val interactions = remember { MutableInteractionSource() }
+                    val glassPress = rememberLodyGlassPress(interactions)
+                    CompositionLocalProvider(LocalLodyBackdrop provides heroBackdrop) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clickable(
+                                    interactionSource = interactions,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = onOpenSettings,
+                                )
+                                .semantics { contentDescription = "设置" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .lodyGlassPress(glassPress)
+                                    .lodyFloatingCapsule(pressAmount = { glassPress.press }),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Settings,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    CampusIconButton(
+                        onClick = onOpenSettings,
+                        tonal = false,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Settings,
+                            contentDescription = "设置",
+                            tint = if (uiStyle == UiStyle.COMMA_GLASS) LocalContentColor.current
+                            else if (bannerScene != null) foreground else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
             }
 
@@ -271,6 +371,17 @@ internal fun HomeHeroHeader(
             }
         }
     }
+}
+
+/** Keep text legible over a user image while allowing the image to show through. */
+private fun Modifier.drawCustomBackgroundHeaderScrim(dark: Boolean): Modifier = drawWithCache {
+    val neutral = if (dark) Color(0xFF111111) else Color(0xFFF6F6F6)
+    val scrim = Brush.horizontalGradient(
+        0f to neutral.copy(alpha = 0.88f),
+        1f to neutral.copy(alpha = 0.78f),
+        endX = size.width,
+    )
+    onDrawBehind { drawRect(scrim) }
 }
 
 /** 缓存头图文字可读渐变遮罩，滚动重绘时不按帧分配 Brush。 */
@@ -354,9 +465,15 @@ private fun Modifier.drawUpcAmbientHeaderWash(dark: Boolean): Modifier = drawWit
 /** 将头图底缘渐隐到底层页面背景；标准/石油风格直接叠加渐变色以消除离屏渲染层。 */
 private fun Modifier.drawBannerBottomFade(
     isUpc: Boolean,
+    isTablet: Boolean,
     fadeTargetColor: Color?,
 ): Modifier {
-    val fadeStart = if (isUpc) 0.56f else 0.74f
+    val fadeStart = when {
+        isTablet && isUpc -> 0.68f
+        isTablet -> 0.76f
+        isUpc -> 0.56f
+        else -> 0.74f
+    }
     if (fadeTargetColor != null && fadeTargetColor != Color.Transparent) {
         return drawWithCache {
             val fadeOverlayBrush = Brush.verticalGradient(

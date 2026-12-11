@@ -21,6 +21,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +30,30 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [31])
 class CardHistoryScreenTest {
+    @Test fun `closed login cannot deliver a late result even after session commit`() {
+        val old = CardHistoryLoginCallbackGate()
+        assertTrue(old.isActive())
+        assertTrue(old.finish()) // Close invalidates callbacks synchronously.
+        assertFalse(old.finish()) // A late verification result cannot resume the caller.
+        val replacement = CardHistoryLoginCallbackGate()
+        assertTrue(replacement.finish())
+        assertFalse(replacement.finish())
+        val disposed = CardHistoryLoginCallbackGate()
+        disposed.invalidate()
+        assertFalse(disposed.finish())
+    }
+
+    @Test fun `only allowed exact CAS login may display authentication error page`() {
+        val login = "https://cas.upc.edu.cn/cas/login?service=fixture"
+        assertTrue(showCasHttpErrorPage(login, 401, CardHistoryWebNavigation.Allow))
+        assertTrue(showCasHttpErrorPage(login, 403, CardHistoryWebNavigation.Allow))
+        assertFalse(showCasHttpErrorPage(login, 500, CardHistoryWebNavigation.Allow))
+        assertFalse(showCasHttpErrorPage(login, 401, CardHistoryWebNavigation.Block))
+        assertFalse(showCasHttpErrorPage("https://cas.upc.edu.cn/cas/login/other", 401, CardHistoryWebNavigation.Allow))
+        assertFalse(showCasHttpErrorPage("https://cas.upc.edu.cn.evil.example/cas/login", 401, CardHistoryWebNavigation.Allow))
+        assertFalse(showCasHttpErrorPage("http://cas.upc.edu.cn/cas/login", 401, CardHistoryWebNavigation.Allow))
+    }
+
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val interactive = object : CardHistoryInteractiveAuthenticator {
@@ -124,7 +149,7 @@ class CardHistoryScreenTest {
             throw CardHistoryException(CardHistoryFailure.NETWORK)
         }
         rule.onNodeWithText("登录并查询").performClick()
-        waitForText("请在学校页面继续登录。")
+        waitForText("校园卡登录未完成，可尝试学校网页登录。")
         rule.onNodeWithText("网页登录").assertIsEnabled()
         rule.onNodeWithText("登录并查询").performClick()
         rule.waitUntil(5_000) { attempts.get() == 2 }
@@ -141,11 +166,11 @@ class CardHistoryScreenTest {
             "synthetic-session"
         }
         rule.onNodeWithText("登录并查询").performClick()
-        waitForText("请在学校页面继续登录。")
+        waitForText("校园卡登录未完成，可尝试学校网页登录。")
         rule.onNodeWithText("登录并查询").performClick()
         waitForText("已加载 0 / 0 条")
         rule.onNodeWithText("网页登录").assertIsEnabled()
-        rule.onNodeWithText("请在学校页面继续登录。").assertDoesNotExist()
+        rule.onNodeWithText("校园卡登录未完成，可尝试学校网页登录。").assertDoesNotExist()
         scrollToHistoryText("暂无流水")
     }
 

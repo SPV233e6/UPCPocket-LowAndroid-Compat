@@ -1,5 +1,8 @@
 package com.upcpocket.app.timetable
 
+import com.upcpocket.app.designsystem.UiStyle
+import com.upcpocket.app.ui.theme.LocalUiStyle
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.BoundsTransform
@@ -40,6 +43,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -65,7 +69,7 @@ import com.upcpocket.app.ui.components.GlassIconButton as IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.upcpocket.app.ui.components.GlassModalBottomSheet as ModalBottomSheet
-import androidx.compose.material3.Scaffold
+import com.upcpocket.app.ui.components.lody.LodyGlassScaffold
 import com.upcpocket.app.ui.components.GlassSurface as Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -146,7 +150,10 @@ import com.upcpocket.app.ui.components.rememberCampusReducedMotion
 import com.upcpocket.app.ui.components.rememberCampusTabPaneMotion
 import com.upcpocket.app.ui.components.campusTabPane
 import com.upcpocket.app.ui.components.GlassCard
+import com.upcpocket.app.ui.components.LocalAdaptiveLayoutInfo
 import com.upcpocket.app.ui.components.ReorderableModuleColumn
+import com.upcpocket.app.ui.components.WindowWidthClass
+import com.upcpocket.app.ui.components.adaptiveMaxWidth
 import com.upcpocket.app.ui.components.glassHighlight
 import com.upcpocket.app.ui.components.glassPane
 import com.upcpocket.app.ui.components.IconBadge
@@ -158,6 +165,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -343,8 +351,10 @@ internal fun TimetableScreen(
     var detailOrigin by remember { mutableStateOf<CampusSheetOrigin?>(null) }
     var loginVisible by remember { mutableStateOf(false) }
     var loginUrl by remember { mutableStateOf<String?>(null) }
-    var loginHint by remember { mutableStateOf<String?>(null) }
     var loginEpoch by remember { mutableLongStateOf(0L) }
+    var loginSequence by remember { mutableLongStateOf(0L) }
+    var screenActive by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) { onDispose { screenActive = false; loginSequence++ } }
     var infoVisible by remember { mutableStateOf(false) }
     val visibleDetail = if (state.accountSavedUnverified && !state.accountBlocked) {
         resolveMeetingSelection(detail, state.accountEpoch, state.meetings)
@@ -358,20 +368,28 @@ internal fun TimetableScreen(
         state.accountSavedUnverified,
         state.meetings,
     ) {
-        if (state.accountBlocked || !state.accountSavedUnverified) {
+        if (state.accountBlocked || !state.accountSavedUnverified ||
+            (loginVisible && loginEpoch != state.accountEpoch)
+        ) {
             detail = null
+            loginSequence++
             loginVisible = false
-            loginHint = null
             viewModel.cancelInteractiveLogin()
         } else if (detail != null && visibleDetail == null) {
             detail = null
         }
     }
     fun beginWebLogin() {
+        if (!state.accountSavedUnverified || state.accountBlocked) return
+        val requestId = ++loginSequence
+        val requestEpoch = state.accountEpoch
+        loginVisible = false
         viewModel.beginInteractiveLogin { url ->
-            if (url != null) {
+            if (screenActive && requestId == loginSequence && viewModel.state.value.accountEpoch == requestEpoch &&
+                viewModel.state.value.accountSavedUnverified && !viewModel.state.value.accountBlocked && url != null
+            ) {
                 loginUrl = url
-                loginEpoch = state.accountEpoch
+                loginEpoch = requestEpoch
                 loginVisible = true
             }
         }
@@ -529,11 +547,12 @@ internal fun TimetableScreen(
     }
 
     CompositionLocalProvider(LocalTimetableSheetCapture provides { capturedOrigin = it }) {
-    Scaffold(
+    LodyGlassScaffold(
         containerColor = com.upcpocket.app.ui.theme.appScaffoldContainerColor(),
         contentWindowInsets = WindowInsets.safeDrawing.only(
             WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
         ),
+        backdropActive = pageActive,
         topBar = {
             com.upcpocket.app.ui.components.CampusTopAppBar(
                 title = { Text("课表") },
@@ -577,11 +596,18 @@ internal fun TimetableScreen(
                     }
                 },
         ) {
+            val adaptive = LocalAdaptiveLayoutInfo.current
+            val horizontalPad = when (adaptive.widthClass) {
+                WindowWidthClass.COMPACT -> 16.dp
+                WindowWidthClass.MEDIUM -> 24.dp
+                WindowWidthClass.EXPANDED -> 28.dp
+            }
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .align(Alignment.TopCenter)
+                    .adaptiveMaxWidth(adaptive.dashboardMaxWidth)
                     .verticalScroll(scrollState)
-                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp + dockClearance),
+                    .padding(start = horizontalPad, end = horizontalPad, top = 6.dp, bottom = 24.dp + dockClearance),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (hasLocalAgendaContent && displayPreference.mode != null &&
@@ -600,141 +626,186 @@ internal fun TimetableScreen(
                                 ?.let(onDisplayModeChange)
                         },
                         modifier = Modifier
+                            .then(
+                                if (adaptive.useNavigationRail) Modifier.widthIn(max = 360.dp)
+                                else Modifier,
+                            )
                             .fillMaxWidth()
                             .testTag("timetable_display_mode"),
                     )
                 }
-                val columnBody: @Composable (androidx.compose.ui.layout.LookaheadScope?) -> Unit = { moduleLookahead ->
-                ReorderableModuleColumn(
-                    items = visibleModules,
-                    key = ::timetableModuleKey,
-                    scrollState = scrollState,
-                    spacing = 8.dp,
-                    // 仅看课程时只有周课表一项，不需要拖动，也不写回排序。
-                    enabled = moduleLayout.reorderEnabled && !coursesOnly,
-                    itemLabel = ::timetableModuleLabel,
-                    itemTestTag = ::timetableModuleTestTag,
-                    itemGrouped = { module ->
-                        module == TimetableModuleId.TIMETABLE && timetableIsGrouped
-                    },
-                    onReorderFinished = onReorderFinished,
-                ) { module, _ ->
-                    when (module) {
-                        TimetableModuleId.TODO_SCHEDULE -> {
-                            visibleTodoSlot?.let { slot ->
-                                Box(
-                                    (if (todoLayer != null) Modifier.timetableExitCapture(
-                                        todoFrame, todoLayer, viewport, viewportSize, scrollState, canRecord,
-                                    ) else Modifier).campusTabPane(displayPaneMotion),
-                                ) {
-                                    slot()
+                val renderTimetableModule: @Composable (TimetableModuleId, androidx.compose.ui.layout.LookaheadScope?) -> Unit =
+                    { module, moduleLookahead ->
+                        when (module) {
+                            TimetableModuleId.TODO_SCHEDULE -> {
+                                visibleTodoSlot?.let { slot ->
+                                    Box(
+                                        (if (todoLayer != null) Modifier.timetableExitCapture(
+                                            todoFrame, todoLayer, viewport, viewportSize, scrollState, canRecord,
+                                        ) else Modifier).campusTabPane(displayPaneMotion),
+                                    ) {
+                                        slot()
+                                    }
                                 }
                             }
-                        }
-                        TimetableModuleId.PERSONAL_AGENDA -> {
-                            // 个人日程只读本机，独立于下方周课表模块，不依赖学校账号、登录或周查询；
-                            // 在「全部」下提供日期入口与新增/编辑，「仅看课程」时隐藏。
-                            if (visiblePersonalAgenda != null && agendaDayState != null) {
-                                Box(
-                                    (if (agendaLayer != null) Modifier.timetableExitCapture(
-                                        agendaFrame, agendaLayer, viewport, viewportSize, scrollState, canRecord,
-                                    ) else Modifier).campusTabPane(displayPaneMotion),
-                                ) {
-                                    TimetablePersonalAgendaCard(
-                                        state = agendaDayState,
-                                        selectedDate = agendaDate,
-                                        // 只有查看上海实际今天时才标「进行中/已结束」。
-                                        nowMinute = agendaNowMillis?.let {
-                                            agendaMinuteForDate(it, agendaDate)
-                                        },
-                                        showShanghaiTime = timetableAgendaNeedsShanghaiNote(),
-                                        onSelectDate = { agendaEpochDay = it.toEpochDay() },
-                                        onCreate = { visiblePersonalAgenda.openCreate(it, capturedOrigin) },
-                                        onEdit = { visiblePersonalAgenda.openEdit(it, capturedOrigin) },
-                                    )
+                            TimetableModuleId.PERSONAL_AGENDA -> {
+                                // 个人日程只读本机，独立于下方周课表模块，不依赖学校账号、登录或周查询；
+                                // 在「全部」下提供日期入口与新增/编辑，「仅看课程」时隐藏。
+                                if (visiblePersonalAgenda != null && agendaDayState != null) {
+                                    Box(
+                                        (if (agendaLayer != null) Modifier.timetableExitCapture(
+                                            agendaFrame, agendaLayer, viewport, viewportSize, scrollState, canRecord,
+                                        ) else Modifier).campusTabPane(displayPaneMotion),
+                                    ) {
+                                        TimetablePersonalAgendaCard(
+                                            state = agendaDayState,
+                                            selectedDate = agendaDate,
+                                            // 只有查看上海实际今天时才标「进行中/已结束」。
+                                            nowMinute = agendaNowMillis?.let {
+                                                agendaMinuteForDate(it, agendaDate)
+                                            },
+                                            showShanghaiTime = timetableAgendaNeedsShanghaiNote(),
+                                            onSelectDate = { agendaEpochDay = it.toEpochDay() },
+                                            onCreate = { visiblePersonalAgenda.openCreate(it, capturedOrigin) },
+                                            onEdit = { visiblePersonalAgenda.openEdit(it, capturedOrigin) },
+                                        )
+                                    }
                                 }
                             }
-                        }
-                        TimetableModuleId.TIMETABLE -> {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().then(
-                                    if (reducedMotion || moduleLookahead == null) Modifier else Modifier.animateBounds(
-                                        lookaheadScope = moduleLookahead,
-                                        boundsTransform = BoundsTransform { initial, target ->
-                                            if (initial.size != target.size) snap() else tween(
-                                                300, easing = CubicBezierEasing(0.77f, 0f, 0.175f, 1f),
-                                            )
-                                        },
+                            TimetableModuleId.TIMETABLE -> {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().then(
+                                        if (reducedMotion || moduleLookahead == null) Modifier else Modifier.animateBounds(
+                                            lookaheadScope = moduleLookahead,
+                                            boundsTransform = BoundsTransform { initial, target ->
+                                                if (initial.size != target.size) snap() else tween(
+                                                    300, easing = CubicBezierEasing(0.77f, 0f, 0.175f, 1f),
+                                                )
+                                            },
+                                        ),
                                     ),
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                when {
-                                    state.accountBlocked -> {
-                                        AccountBlockedCard(
-                                            message = state.message ?: "学校账号暂不可用。",
-                                            onOpenAccountSettings = onOpenAccountSettings,
-                                        )
-                                    }
-                                    !state.accountSavedUnverified -> {
-                                        FirstRunCard(
-                                            isLoading = state.connection == TimetableConnection.LOADING,
-                                            onOpenAccountSettings = onOpenAccountSettings,
-                                        )
-                                    }
-                                    else -> {
-                                        val showConnectionBanner = state.message != null ||
-                                            (!state.isBusy && state.terms.isEmpty() && state.connection != TimetableConnection.IDLE) ||
-                                            (state.connection != TimetableConnection.CONNECTED &&
-                                                state.connection != TimetableConnection.DEGRADED_CACHE &&
-                                                !(state.connection == TimetableConnection.IDLE && !state.isBusy && state.terms.isEmpty()))
-                                        if (showConnectionBanner) {
-                                            ConnectionBanner(
-                                                state = state,
-                                                onRetry = viewModel::refresh,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    when {
+                                        state.accountBlocked -> {
+                                            AccountBlockedCard(
+                                                message = state.message ?: "学校账号暂不可用。",
                                                 onOpenAccountSettings = onOpenAccountSettings,
-                                                onOpenLogin = ::beginWebLogin,
-                                                onOpenWebLogin = ::beginWebLogin,
                                             )
                                         }
-
-                                        if (state.terms.isEmpty()) {
-                                            if (state.isBusy) {
-                                                ReadingCard()
-                                            } else {
-                                                NoTermsCard(onSyncNow = viewModel::refresh)
+                                        !state.accountSavedUnverified -> {
+                                            FirstRunCard(
+                                                isLoading = state.connection == TimetableConnection.LOADING,
+                                                onOpenAccountSettings = onOpenAccountSettings,
+                                            )
+                                        }
+                                        else -> {
+                                            val showConnectionBanner = state.message != null ||
+                                                (!state.isBusy && state.terms.isEmpty() && state.connection != TimetableConnection.IDLE) ||
+                                                (state.connection != TimetableConnection.CONNECTED &&
+                                                    state.connection != TimetableConnection.DEGRADED_CACHE &&
+                                                    !(state.connection == TimetableConnection.IDLE && !state.isBusy && state.terms.isEmpty()))
+                                            if (showConnectionBanner) {
+                                                ConnectionBanner(
+                                                    state = state,
+                                                    onRetry = viewModel::refresh,
+                                                    onOpenAccountSettings = onOpenAccountSettings,
+                                                    onOpenLogin = ::beginWebLogin,
+                                                    onOpenWebLogin = ::beginWebLogin,
+                                                )
                                             }
-                                        } else {
-                                            // 页面以学期/周选择和周网格为主；今日课程由插件贡献到首页。
-                                            TermAndWeekHeader(
-                                                state = state,
-                                                onSelectTerm = viewModel::selectTerm,
-                                                onSelectWeek = viewModel::selectWeek,
-                                            )
-                                            WeekPanel(
-                                                state,
-                                                onCourseClick = {
-                                                    detailOrigin = capturedOrigin
-                                                    detail = it.selection(state.accountEpoch)
-                                                },
-                                                onFetchWeek = viewModel::fetchSelectedWeek,
-                                                daysWithAgenda = daysWithAgenda,
-                                                onAgendaDateClick = visiblePersonalAgenda?.let { agenda ->
-                                                    { date ->
-                                                        agendaEpochDay = date.toEpochDay()
-                                                        agendaSheetOrigin = capturedOrigin
-                                                        agendaSheetHandedOff = false
-                                                        agendaSheetEpochDay = date.toEpochDay()
-                                                    }
-                                                },
-                                            )
+
+                                            if (state.terms.isEmpty()) {
+                                                if (state.isBusy) {
+                                                    ReadingCard()
+                                                } else {
+                                                    NoTermsCard(onSyncNow = viewModel::refresh)
+                                                }
+                                            } else {
+                                                // 页面以学期/周选择和周网格为主；今日课程由插件贡献到首页。
+                                                TermAndWeekHeader(
+                                                    state = state,
+                                                    onSelectTerm = viewModel::selectTerm,
+                                                    onSelectWeek = viewModel::selectWeek,
+                                                )
+                                                WeekPanel(
+                                                    state,
+                                                    onCourseClick = {
+                                                        detailOrigin = capturedOrigin
+                                                        detail = it.selection(state.accountEpoch)
+                                                    },
+                                                    onFetchWeek = viewModel::fetchSelectedWeek,
+                                                    daysWithAgenda = daysWithAgenda,
+                                                    onAgendaDateClick = visiblePersonalAgenda?.let { agenda ->
+                                                        { date ->
+                                                            agendaEpochDay = date.toEpochDay()
+                                                            agendaSheetOrigin = capturedOrigin
+                                                            agendaSheetHandedOff = false
+                                                            agendaSheetEpochDay = date.toEpochDay()
+                                                        }
+                                                    },
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
                     }
+
+                val sideModules = remember(visibleModules) {
+                    visibleModules.filter { it != TimetableModuleId.TIMETABLE }
                 }
+                val useTimetableTwoPane = adaptive.useTwoPaneLayout &&
+                    !moduleLayout.reorderEnabled &&
+                    !coursesOnly &&
+                    sideModules.isNotEmpty()
+
+                val columnBody: @Composable (androidx.compose.ui.layout.LookaheadScope?) -> Unit = { moduleLookahead ->
+                    if (useTimetableTwoPane) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(18.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1.65f)
+                                    .testTag(timetableModuleTestTag(TimetableModuleId.TIMETABLE)),
+                            ) {
+                                renderTimetableModule(TimetableModuleId.TIMETABLE, moduleLookahead)
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                sideModules.forEach { module ->
+                                    key(timetableModuleKey(module)) {
+                                        Box(Modifier.fillMaxWidth().testTag(timetableModuleTestTag(module))) {
+                                            renderTimetableModule(module, moduleLookahead)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        ReorderableModuleColumn(
+                            items = visibleModules,
+                            key = ::timetableModuleKey,
+                            scrollState = scrollState,
+                            spacing = 8.dp,
+                            // 仅看课程时只有周课表一项，不需要拖动，也不写回排序。
+                            enabled = moduleLayout.reorderEnabled && !coursesOnly,
+                            itemLabel = ::timetableModuleLabel,
+                            itemTestTag = ::timetableModuleTestTag,
+                            itemGrouped = { module ->
+                                module == TimetableModuleId.TIMETABLE && timetableIsGrouped
+                            },
+                            onReorderFinished = onReorderFinished,
+                        ) { module, _ ->
+                            renderTimetableModule(module, moduleLookahead)
+                        }
+                    }
                 }
                 if (!reducedMotion && displayPreference.mode != null) {
                     LookaheadScope { columnBody(this) }
@@ -771,26 +842,42 @@ internal fun TimetableScreen(
     if (loginVisible && loginUrl != null && loginEpoch == state.accountEpoch &&
         state.accountSavedUnverified && !state.accountBlocked
     ) {
-        TimetableLoginDialog(
-            url = loginUrl!!,
-            hint = loginHint,
-            onCookies = { header, diagnosticOperation, result ->
-                viewModel.adoptInteractiveCookies(header, diagnosticOperation) { accepted ->
-                    if (accepted) {
-                        loginVisible = false
-                        loginHint = null
+        val windowId = loginSequence
+        val windowEpoch = loginEpoch
+        fun windowCurrent(): Boolean = screenActive && loginVisible && loginSequence == windowId &&
+            viewModel.state.value.accountEpoch == windowEpoch && viewModel.state.value.accountSavedUnverified && !viewModel.state.value.accountBlocked
+        key(windowId) {
+            var windowAdoption by remember { mutableStateOf<Job?>(null) }
+            DisposableEffect(Unit) {
+                onDispose { windowAdoption?.cancel() }
+            }
+            TimetableLoginDialog(
+                url = loginUrl!!,
+                hint = null,
+                onCookies = { header, diagnosticOperation, result ->
+                    if (!windowCurrent()) {
+                        result(false)
                     } else {
-                        loginHint = "还没有检测到有效登录，请完成登录后重试。"
+                        windowAdoption = viewModel.adoptInteractiveCookies(header, diagnosticOperation) { accepted ->
+                            if (windowCurrent()) {
+                                if (accepted) {
+                                    loginVisible = false
+                                    loginSequence++
+                                }
+                                result(accepted)
+                            }
+                        }
                     }
-                    result(accepted)
-                }
-            },
-            onClose = {
-                viewModel.cancelInteractiveLogin()
-                loginVisible = false
-                loginHint = null
-            },
-        )
+                },
+                onClose = {
+                    if (windowCurrent()) {
+                        loginSequence++
+                        loginVisible = false
+                        viewModel.cancelInteractiveLogin()
+                    }
+                },
+            )
+        }
     }
     if (visiblePersonalAgenda != null && !agendaSheetHandedOff) {
         CampusRetainedSheet(
@@ -1443,10 +1530,12 @@ private fun HomeCacheRefreshIcon(
             rotationZ = if (reducedMotion) 0f else rotation.value
             alpha = if (reducedMotion) reducedAlpha.value else 1f
         }
+    val comma = LocalUiStyle.current == UiStyle.COMMA_GLASS
     if (onClick != null) {
         Box(
             modifier = Modifier
                 .clip(CircleShape)
+                .then(if (comma) Modifier.glassHighlight(CircleShape) else Modifier)
                 .clickable(
                     enabled = interactive && !isRefreshing,
                     role = Role.Button,
@@ -2182,7 +2271,7 @@ internal fun ConnectionBanner(
             }
             if (state.connection == TimetableConnection.INTERACTION_REQUIRED) {
                 Text(
-                    "在学校页面完成登录后继续。",
+                    "账号已保存。请打开学校登录，完成网页登录并等待课表页面加载。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
@@ -2360,9 +2449,9 @@ private val BASE_SLOT_HEIGHT = 44.dp
 private const val PERIODS = 14
 private val PERIOD_COLUMN_WIDTH = 48.dp
 private val BASE_DAY_HEADER_HEIGHT = 40.dp
-private val BASE_MIN_DAY_WIDTH = 37.dp
+private val BASE_MIN_DAY_WIDTH = 32.dp
 
-private val CARD_DETAIL_MIN_WIDTH = 30.dp
+private val CARD_DETAIL_MIN_WIDTH = 27.dp
 private val CARD_COMPACT_MIN_WIDTH = 24.dp
 
 @Composable
@@ -2393,30 +2482,34 @@ private fun WeekGrid(
         maxOf(BASE_SLOT_HEIGHT, BASE_SLOT_HEIGHT * fontScale)
     }
     val dayHeaderHeight = maxOf(BASE_DAY_HEADER_HEIGHT, BASE_DAY_HEADER_HEIGHT * fontScale)
-    val periodColumnWidth = maxOf(PERIOD_COLUMN_WIDTH, 34.dp * fontScale)
-    val minDayWidth = maxOf(BASE_MIN_DAY_WIDTH, BASE_MIN_DAY_WIDTH * fontScale)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val viewportWidth = maxWidth
-        val available = (viewportWidth - periodColumnWidth).coerceAtLeast(0.dp)
-        val dayWidth = (available / 7f).coerceAtLeast(minDayWidth)
-        val slotHeight = standardSlotHeight
-        // 仅当最小日宽也放不下七天时横滑，避免平均除法的浮点余差误触发。
-        val needsScroll = minDayWidth * 7 + periodColumnWidth > viewportWidth
+        val viewportPx = constraints.maxWidth
+        val minDayPx = with(density) { (BASE_MIN_DAY_WIDTH * fontScale).roundToPx() }
+        val minPeriodPx = with(density) { (34.dp * fontScale).roundToPx() }
+        val preferredPeriodPx = with(density) { maxOf(PERIOD_COLUMN_WIDTH, 34.dp * fontScale).roundToPx() }
+        val periodPx = (viewportPx - 7 * minDayPx).coerceIn(minPeriodPx, preferredPeriodPx)
+        val needsScroll = periodPx + 7 * minDayPx > viewportPx
+        val dayBudgetPx = if (needsScroll) 7 * minDayPx else viewportPx - periodPx
+        val dayWidthsPx = List(7) { dayBudgetPx / 7 + if (it < dayBudgetPx % 7) 1 else 0 }
+        val dayOffsetsPx = dayWidthsPx.indices.map { index -> periodPx + dayWidthsPx.take(index).sum() }
+        val dayWidths = with(density) { dayWidthsPx.map { it.toDp() } }
+        val dayOffsets = with(density) { dayOffsetsPx.map { it.toDp() } }
+        val placedPeriodWidth = with(density) { periodPx.toDp() }
+        val slotHeight = with(density) { standardSlotHeight.roundToPx().toDp() }
         val reducedMotion = rememberCampusReducedMotion()
         val innerPadding = with(density) { 0.5.dp.roundToPx().toDp() }
-        val placedDayWidth = with(density) { dayWidth.roundToPx().toDp() }
-        val placedPeriodWidth = with(density) { periodColumnWidth.roundToPx().toDp() }
-        val placements = remember(view.meetings, view.dates, placedDayWidth, slotHeight, placedPeriodWidth, dayHeaderHeight, innerPadding) {
+        val placements = remember(view.meetings, view.dates, dayWidths, dayOffsets, slotHeight, dayHeaderHeight, innerPadding, density) {
             val candidates = view.dates.flatMapIndexed { dayIndex, date ->
                 val meetings = byDate[date].orEmpty()
                 val lanes = assignLanes(meetings)
                 meetings.mapIndexed { index, meeting ->
                     val lane = lanes.getOrElse(index) { DayLane(lane = 0, laneCount = 1) }
-                    val laneWidth = (placedDayWidth - innerPadding * 2) / lane.laneCount.coerceAtLeast(1)
+                    val laneWidth = (dayWidths[dayIndex] - innerPadding * 2) / lane.laneCount.coerceAtLeast(1)
                     WeekCoursePlacement(
                         series = listOf(meeting.courseId?.takeIf { it.isNotBlank() } ?: meeting.courseName, meeting.teacher.orEmpty()),
                         meeting = meeting, index = index,
-                        x = placedPeriodWidth + placedDayWidth * dayIndex + innerPadding + laneWidth * lane.lane + 1.dp,
+                        x = dayOffsets[dayIndex] + innerPadding + laneWidth * lane.lane + 1.dp,
                         y = with(density) {
                             dayHeaderHeight.roundToPx().toDp() +
                                 (slotHeight * (meeting.startPeriod - 1) + 1.dp).roundToPx().toDp()
@@ -2428,89 +2521,95 @@ private fun WeekGrid(
             }
             candidates
         }
-        Box(
-            Modifier.then(if (needsScroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
-                .testTag("timetable_week_grid"),
-        ) {
-        Row {
-            Column(Modifier.width(periodColumnWidth)) {
-                Spacer(Modifier.height(dayHeaderHeight))
-                repeat(PERIODS) { index ->
-                    val period = index + 1
-                    val range = UpcTimetableSchedule.period(period)
-                    Column(
-                        Modifier
-                            .height(slotHeight)
-                            .fillMaxWidth()
-                            .padding(top = 2.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            "$period",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 10.sp,
-                            lineHeight = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
+        Column {
+            if (needsScroll) {
+                Text("左右滑动查看完整课表", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Box(
+                Modifier.then(if (needsScroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                    .testTag("timetable_week_grid"),
+            ) {
+                Row {
+                    Column(Modifier.width(placedPeriodWidth)) {
+                        Spacer(Modifier.height(dayHeaderHeight))
+                        repeat(PERIODS) { index ->
+                            val period = index + 1
+                            val range = UpcTimetableSchedule.period(period)
+                            Column(
+                                Modifier
+                                    .height(slotHeight)
+                                    .fillMaxWidth()
+                                    .testTag("timetable_period_$period")
+                                    .padding(top = 2.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    "$period",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 10.sp,
+                                    lineHeight = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                if (range != null) {
+                                    Text(
+                                        range.startLabel,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 9.sp,
+                                        lineHeight = 10.sp,
+                                        maxLines = 1,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Text(
+                                        range.endLabel,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 9.sp,
+                                        lineHeight = 10.sp,
+                                        maxLines = 1,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                } else {
+                                    Text(
+                                        "待确认",
+                                        color = MaterialTheme.colorScheme.outline,
+                                        fontSize = 9.sp,
+                                        lineHeight = 10.sp,
+                                        maxLines = 1,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    view.dates.forEachIndexed { dayIndex, date ->
+                        DayColumn(
+                            date = date,
+                            width = dayWidths[dayIndex],
+                            slotHeight = slotHeight,
+                            dayHeaderHeight = dayHeaderHeight,
+                            isToday = date == actualToday,
+                            known = date in view.knownDates,
+                            hasAgenda = date in daysWithAgenda,
+                            onAgendaClick = onAgendaDateClick?.let { callback ->
+                                { callback(date) }
+                            },
                         )
-                        if (range != null) {
-                            Text(
-                                range.startLabel,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 9.sp,
-                                lineHeight = 10.sp,
-                                maxLines = 1,
-                                textAlign = TextAlign.Center,
-                            )
-                            Text(
-                                range.endLabel,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 9.sp,
-                                lineHeight = 10.sp,
-                                maxLines = 1,
-                                textAlign = TextAlign.Center,
-                            )
-                        } else {
-                            Text(
-                                "待确认",
-                                color = MaterialTheme.colorScheme.outline,
-                                fontSize = 9.sp,
-                                lineHeight = 10.sp,
-                                maxLines = 1,
-                                textAlign = TextAlign.Center,
-                            )
+                    }
+                }
+                val overlayModifier = Modifier.matchParentSize()
+                val configuration = LocalConfiguration.current
+                val layoutDirection = LocalLayoutDirection.current
+                key(state.accountEpoch, state.selectedYear, state.selectedTerm, viewportWidth,
+                    configuration.screenWidthDp, configuration.screenHeightDp, layoutDirection, density.density, fontScale) {
+                    if (reducedMotion) {
+                        WeekCourseOverlay(placements, state.courseColorSlots, onCourseClick, true, null, overlayModifier)
+                    } else {
+                        LookaheadScope {
+                            WeekCourseOverlay(placements, state.courseColorSlots, onCourseClick, false, this, overlayModifier)
                         }
                     }
                 }
             }
-            view.dates.forEach { date ->
-                DayColumn(
-                    date = date,
-                    width = dayWidth,
-                    slotHeight = slotHeight,
-                    dayHeaderHeight = dayHeaderHeight,
-                    isToday = date == actualToday,
-                    known = date in view.knownDates,
-                    hasAgenda = date in daysWithAgenda,
-                    onAgendaClick = onAgendaDateClick?.let { callback ->
-                        { callback(date) }
-                    },
-                )
-            }
-        }
-        val overlayModifier = Modifier.matchParentSize()
-        val configuration = LocalConfiguration.current
-        val layoutDirection = LocalLayoutDirection.current
-        key(state.accountEpoch, state.selectedYear, state.selectedTerm, viewportWidth,
-            configuration.screenWidthDp, configuration.screenHeightDp, layoutDirection, density.density, fontScale) {
-            if (reducedMotion) {
-                WeekCourseOverlay(placements, state.courseColorSlots, onCourseClick, true, null, overlayModifier)
-            } else {
-                LookaheadScope {
-                    WeekCourseOverlay(placements, state.courseColorSlots, onCourseClick, false, this, overlayModifier)
-                }
-            }
-        }
         }
     }
 }
@@ -2675,7 +2774,7 @@ private fun WeekCourseCard(
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {
-        if (periodCount >= 2 && cardWidth >= CARD_DETAIL_MIN_WIDTH) {
+        if (periodCount >= 2 && cardWidth >= CARD_DETAIL_MIN_WIDTH * LocalDensity.current.fontScale.coerceAtMost(1f)) {
             Column(
                 Modifier
                     .fillMaxSize()

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,6 +43,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,7 +66,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.upcpocket.app.data.prefs.PreferredCampus
+import com.upcpocket.app.designsystem.usesLodyGlass
 import com.upcpocket.app.plugin.ui.LocalDockClearance
+import com.upcpocket.app.ui.components.lody.LocalLodyBackdrop
+import com.upcpocket.app.ui.components.lody.LodyGlassScaffold
+import com.upcpocket.app.ui.components.lody.lodyFloatingCapsule
+import com.upcpocket.app.ui.components.lody.rememberLodyBackdrop
+import com.upcpocket.app.ui.theme.LocalUiStyle
 import com.upcpocket.app.plugin.ui.PluginEntry
 import com.upcpocket.app.plugin.ui.PluginRouteId
 import com.upcpocket.app.plugin.ui.UiCategory
@@ -75,7 +83,10 @@ import com.upcpocket.app.ui.components.EmptyStateCard
 import com.upcpocket.app.ui.components.GlassCard
 import com.upcpocket.app.ui.components.GlassNestedSurface
 import com.upcpocket.app.ui.components.IconBadge
+import com.upcpocket.app.ui.components.LocalAdaptiveLayoutInfo
 import com.upcpocket.app.ui.components.NavigationRow
+import com.upcpocket.app.ui.components.WindowWidthClass
+import com.upcpocket.app.ui.components.adaptiveMaxWidth
 import com.upcpocket.app.ui.components.CampusBackFocus
 import com.upcpocket.app.ui.components.CampusSearchDock
 import com.upcpocket.app.ui.components.rememberCampusSearchMotion
@@ -91,6 +102,7 @@ import com.upcpocket.app.ui.nav.filledIcon
 import com.upcpocket.app.ui.official.WeChatReservationHandoffDialog
 import com.upcpocket.app.ui.official.OfficialLink
 import com.upcpocket.app.ui.official.OfficialWebCatalog
+import com.upcpocket.app.ui.power.rememberGuzhenkouPowerHandoff
 
 private enum class ServiceFilterTab(val label: String, val category: UiCategory? = null) {
     ALL("全部"),
@@ -121,6 +133,7 @@ fun ServicesScreen(
 ) {
     val context = LocalContext.current
     val pageActive = LocalPluginPageActive.current
+    val powerHandoff = rememberGuzhenkouPowerHandoff(pageActive)
     val dockClearance = LocalDockClearance.current
     var query by rememberSaveable { mutableStateOf("") }
     var selectedFilterName by rememberSaveable { mutableStateOf(ServiceFilterTab.ALL.name) }
@@ -188,19 +201,27 @@ fun ServicesScreen(
     } else {
         Unit
     }
+    val lodyGlass = LocalUiStyle.current.usesLodyGlass
+    val servicesBackdrop = rememberLodyBackdrop(
+        pageColor = MaterialTheme.colorScheme.surface,
+        active = lodyGlass && pageActive,
+    )
+    CompositionLocalProvider(LocalLodyBackdrop provides servicesBackdrop) {
     CampusSearchDock(
         motion = searchMotion,
         onCancel = { query = "" },
-        enabled = pageActive,
+        enabled = true,
+        interactive = pageActive,
         field = { inputModifier ->
             TopBarSearchField(query, { query = it }, inputModifier)
         },
     ) {
-        Scaffold(
+        LodyGlassScaffold(
             containerColor = com.upcpocket.app.ui.theme.appScaffoldContainerColor(),
             contentWindowInsets = WindowInsets.safeDrawing.only(
                 WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
             ),
+            externalBackdrop = servicesBackdrop,
             topBar = {
                 CampusTopAppBar(
                     title = {
@@ -226,11 +247,30 @@ fun ServicesScreen(
                 )
             },
         ) { padding ->
+            val adaptive = LocalAdaptiveLayoutInfo.current
+            val gridColumns = when (adaptive.widthClass) {
+                WindowWidthClass.COMPACT -> 1
+                WindowWidthClass.MEDIUM -> 2
+                WindowWidthClass.EXPANDED -> 3
+            }
             val studyEntries = groupedEntries.firstOrNull { it.key == UiCategory.STUDY }?.value.orEmpty()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (lodyGlass) Modifier else Modifier.padding(padding)),
+                contentAlignment = Alignment.TopCenter,
+            ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding)
+                modifier = Modifier
+                    .adaptiveMaxWidth(adaptive.dashboardMaxWidth)
+                    .fillMaxHeight()
                     .campusReducedReflowFade(reflowKey),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp + dockClearance),
+                contentPadding = PaddingValues(
+                    start = adaptive.horizontalPadding,
+                    end = adaptive.horizontalPadding,
+                    top = (if (lodyGlass) padding.calculateTopPadding() else 0.dp) + 8.dp,
+                    bottom = 28.dp + dockClearance,
+                ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (!homeServicesVisible) item(key = "notice", contentType = "notice") {
@@ -272,44 +312,125 @@ fun ServicesScreen(
                         item(key = "heading_study", contentType = "heading") {
                             SectionHeader(title = UiCategory.STUDY.label, modifier = serviceItemMotion(reducedMotion).padding(top = 4.dp, bottom = 4.dp))
                         }
-                        if (showLearningPlatform) item(key = "learning:${LearningPlatformCatalog.SERVICE_ID}", contentType = "learning_platform") {
-                            LearningPlatformDirectoryCard(
-                                pinned = LearningPlatformCatalog.SERVICE_ID in pinnedServiceIds,
-                                onTogglePin = { onTogglePin(LearningPlatformCatalog.SERVICE_ID) },
-                                onClick = { onNavigateFrom("services:${LearningPlatformCatalog.SERVICE_ID}", onOpenLearningPlatforms) },
-                                modifier = serviceItemMotion(reducedMotion).then(
-                                    if (returnFocus != null) Modifier.campusBackFocus(returnFocus, "services:${LearningPlatformCatalog.SERVICE_ID}", pageActive) else Modifier,
-                                ),
-                            )
-                        }
-                        items(studyEntries.size, key = { "entry:${studyEntries[it].entryId.value}" }, contentType = { "service_entry" }) { index ->
-                            val entry = studyEntries[index]
-                            ServiceDirectoryEntryCard(
-                                entry = entry, preferredCampus = preferredCampus,
-                                pinned = entry.entryId.value in pinnedServiceIds,
-                                onTogglePin = { onTogglePin(entry.entryId.value) },
-                                onClick = { entry.route?.let { route -> onNavigateFrom("services:${entry.entryId.value}") { onOpenRoute(route) } } },
-                                modifier = serviceItemMotion(reducedMotion).then(
-                                    if (returnFocus != null) Modifier.campusBackFocus(returnFocus, "services:${entry.entryId.value}", pageActive) else Modifier,
-                                ),
-                            )
+                        if (gridColumns == 1) {
+                            if (showLearningPlatform) item(key = "learning:${LearningPlatformCatalog.SERVICE_ID}", contentType = "learning_platform") {
+                                LearningPlatformDirectoryCard(
+                                    pinned = LearningPlatformCatalog.SERVICE_ID in pinnedServiceIds,
+                                    onTogglePin = { onTogglePin(LearningPlatformCatalog.SERVICE_ID) },
+                                    onClick = { onNavigateFrom("services:${LearningPlatformCatalog.SERVICE_ID}", onOpenLearningPlatforms) },
+                                    modifier = serviceItemMotion(reducedMotion).then(
+                                        if (returnFocus != null) Modifier.campusBackFocus(returnFocus, "services:${LearningPlatformCatalog.SERVICE_ID}", pageActive) else Modifier,
+                                    ),
+                                )
+                            }
+                            items(studyEntries.size, key = { "entry:${studyEntries[it].entryId.value}" }, contentType = { "service_entry" }) { index ->
+                                val entry = studyEntries[index]
+                                ServiceDirectoryEntryCard(
+                                    entry = entry, preferredCampus = preferredCampus,
+                                    pinned = entry.entryId.value in pinnedServiceIds,
+                                    onTogglePin = { onTogglePin(entry.entryId.value) },
+                                    onClick = { entry.route?.let { route -> onNavigateFrom("services:${entry.entryId.value}") { onOpenRoute(route) } } },
+                                    modifier = serviceItemMotion(reducedMotion).then(
+                                        if (returnFocus != null) Modifier.campusBackFocus(returnFocus, "services:${entry.entryId.value}", pageActive) else Modifier,
+                                    ),
+                                )
+                            }
+                        } else {
+                            val studyCells: List<PluginEntry?> = buildList {
+                                if (showLearningPlatform) add(null)
+                                addAll(studyEntries)
+                            }
+                            val studyRows = studyCells.chunked(gridColumns)
+                            items(
+                                count = studyRows.size,
+                                key = { rowIdx ->
+                                    "study_row:" + studyRows[rowIdx].joinToString(",") {
+                                        it?.entryId?.value ?: LearningPlatformCatalog.SERVICE_ID
+                                    }
+                                },
+                                contentType = { "service_grid_row" },
+                            ) { rowIdx ->
+                                val rowItems = studyRows[rowIdx]
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    rowItems.forEach { entry ->
+                                        if (entry == null) {
+                                            LearningPlatformDirectoryCard(
+                                                pinned = LearningPlatformCatalog.SERVICE_ID in pinnedServiceIds,
+                                                onTogglePin = { onTogglePin(LearningPlatformCatalog.SERVICE_ID) },
+                                                onClick = { onNavigateFrom("services:${LearningPlatformCatalog.SERVICE_ID}", onOpenLearningPlatforms) },
+                                                modifier = Modifier.weight(1f).then(
+                                                    if (returnFocus != null) Modifier.campusBackFocus(returnFocus, "services:${LearningPlatformCatalog.SERVICE_ID}", pageActive) else Modifier,
+                                                ),
+                                            )
+                                        } else {
+                                            ServiceDirectoryEntryCard(
+                                                entry = entry, preferredCampus = preferredCampus,
+                                                pinned = entry.entryId.value in pinnedServiceIds,
+                                                onTogglePin = { onTogglePin(entry.entryId.value) },
+                                                onClick = { entry.route?.let { route -> onNavigateFrom("services:${entry.entryId.value}") { onOpenRoute(route) } } },
+                                                modifier = Modifier.weight(1f).then(
+                                                    if (returnFocus != null) Modifier.campusBackFocus(returnFocus, "services:${entry.entryId.value}", pageActive) else Modifier,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                    repeat(gridColumns - rowItems.size) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
                         }
                     }
                     groupedEntries.filterNot { it.key == UiCategory.STUDY }.forEach { (category, groupItems) ->
                         item(key = "heading:${category.name}", contentType = "heading") {
                             SectionHeader(title = category.label, modifier = serviceItemMotion(reducedMotion).padding(top = 8.dp, bottom = 4.dp))
                         }
-                        items(groupItems.size, key = { "entry:${groupItems[it].entryId.value}" }, contentType = { "service_entry" }) { index ->
-                            val entry = groupItems[index]
-                            ServiceDirectoryEntryCard(
-                                entry = entry, preferredCampus = preferredCampus,
-                                pinned = entry.entryId.value in pinnedServiceIds,
-                                onTogglePin = { onTogglePin(entry.entryId.value) },
-                                onClick = { entry.route?.let { route -> onNavigateFrom("services:${entry.entryId.value}") { onOpenRoute(route) } } },
-                                modifier = serviceItemMotion(reducedMotion).then(
-                                    if (returnFocus != null) Modifier.campusBackFocus(returnFocus, "services:${entry.entryId.value}", pageActive) else Modifier,
-                                ),
-                            )
+                        if (gridColumns == 1) {
+                            items(groupItems.size, key = { "entry:${groupItems[it].entryId.value}" }, contentType = { "service_entry" }) { index ->
+                                val entry = groupItems[index]
+                                ServiceDirectoryEntryCard(
+                                    entry = entry, preferredCampus = preferredCampus,
+                                    pinned = entry.entryId.value in pinnedServiceIds,
+                                    onTogglePin = { onTogglePin(entry.entryId.value) },
+                                    onClick = { entry.route?.let { route -> onNavigateFrom("services:${entry.entryId.value}") { onOpenRoute(route) } } },
+                                    modifier = serviceItemMotion(reducedMotion).then(
+                                        if (returnFocus != null) Modifier.campusBackFocus(returnFocus, "services:${entry.entryId.value}", pageActive) else Modifier,
+                                    ),
+                                )
+                            }
+                        } else {
+                            val groupRows = groupItems.chunked(gridColumns)
+                            items(
+                                count = groupRows.size,
+                                key = { rowIdx ->
+                                    "group_row:${category.name}:" + groupRows[rowIdx].joinToString(",") { it.entryId.value }
+                                },
+                                contentType = { "service_grid_row" },
+                            ) { rowIdx ->
+                                val rowItems = groupRows[rowIdx]
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    rowItems.forEach { entry ->
+                                        ServiceDirectoryEntryCard(
+                                            entry = entry, preferredCampus = preferredCampus,
+                                            pinned = entry.entryId.value in pinnedServiceIds,
+                                            onTogglePin = { onTogglePin(entry.entryId.value) },
+                                            onClick = { entry.route?.let { route -> onNavigateFrom("services:${entry.entryId.value}") { onOpenRoute(route) } } },
+                                            modifier = Modifier.weight(1f).then(
+                                                if (returnFocus != null) Modifier.campusBackFocus(returnFocus, "services:${entry.entryId.value}", pageActive) else Modifier,
+                                            ),
+                                        )
+                                    }
+                                    repeat(gridColumns - rowItems.size) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
                         }
                     }
                     if (filteredOfficial.isNotEmpty()) {
@@ -333,7 +454,7 @@ fun ServicesScreen(
                                                 title = link.title,
                                                 subtitle = "${link.group} · ${link.subtitle}",
                                                 icon = link.icon,
-                                                onClick = { OfficialWebCatalog.activate(context, link) { weChatHandoffLink = it } },
+                                                onClick = { OfficialWebCatalog.activate(context, link, powerHandoff::open) { weChatHandoffLink = it } },
                                                 trailing = if (serviceId == null) null else {{
                                                     CampusIconButton(onClick = { onTogglePin(serviceId) }) {
                                                         val pinned = serviceId in pinnedServiceIds
@@ -358,7 +479,9 @@ fun ServicesScreen(
                     }
                 }
             }
+            }
         }
+    }
     }
 
     CampusRetainedWindow(weChatHandoffLink) { link, visible ->
@@ -533,11 +656,7 @@ private fun TopBarSearchField(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         modifier = modifier,
         decorationBox = { innerTextField ->
-            com.upcpocket.app.ui.components.CampusPanel(
-                modifier = Modifier.fillMaxSize(),
-                shape = CircleShape,
-                containerColor = scheme.surfaceContainerHigh,
-            ) {
+            val rowContent: @Composable () -> Unit = {
                 Row(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -575,6 +694,19 @@ private fun TopBarSearchField(
                             )
                         }
                     }
+                }
+            }
+            if (LocalUiStyle.current.usesLodyGlass) {
+                Box(Modifier.fillMaxSize().lodyFloatingCapsule()) {
+                    rowContent()
+                }
+            } else {
+                com.upcpocket.app.ui.components.CampusPanel(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = CircleShape,
+                    containerColor = scheme.surfaceContainerHigh,
+                ) {
+                    rowContent()
                 }
             }
         },

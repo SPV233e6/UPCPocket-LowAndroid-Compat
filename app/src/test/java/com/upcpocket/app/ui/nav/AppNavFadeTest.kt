@@ -1,5 +1,6 @@
 package com.upcpocket.app.ui.nav
 
+import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size

@@ -1,0 +1,308 @@
+{
+  "upstream": "9e584bcccf4136338d744e4caaf476df2449ebc4",
+  "compat_base": "7f0b89f37b3e30d7d76d3922dd188b231cfb05b6",
+  "counts": {
+    "same_as_upstream": 924,
+    "inherited_compat": 27,
+    "adapted_compat": 15,
+    "new_compat": 10,
+    "omitted_agent_instructions": 7
+  },
+  "differences": [
+    {
+      "path": "app/AGENTS.md",
+      "category": "omitted_agent_instructions",
+      "sha256": null
+    },
+    {
+      "path": "app/build.gradle.kts",
+      "category": "adapted_compat",
+      "sha256": "881ca8e61eddfb32dd947a1205b8d996aca3469c5583806eb9c308516bf3a406"
+    },
+    {
+      "path": "app/src/main/java/com/upcpocket/app/ui/about/CommunitySupportSection.kt",
+      "category": "adapted_compat",
+      "sha256": "103178168b48e98b613c389050f3e25b5215f7b8e2424a0ddda54da355f5a908"
+    },
+    {
+      "path": "app/src/main/java/com/upcpocket/app/ui/about/UpdateSection.kt",
+      "category": "adapted_compat",
+      "sha256": "8ac636b13502aa86614c089837cd9c73902f094c2e384994ff90d720b30643ca"
+    },
+    {
+      "path": "app/src/main/java/com/upcpocket/app/ui/nav/AppNav.kt",
+      "category": "new_compat",
+      "sha256": "deddd9788f5c534f3632f22d75008ee12813a882a5819b1bd985021b8c65ac50"
+    },
+    {
+      "path": "app/src/main/java/com/upcpocket/app/ui/nav/CompatDockGesture.kt",
+      "category": "new_compat",
+      "sha256": "610f4a3107aa1ddc4dcfde3d93266e89f219f6b018ff41357794d7bac0570282"
+    },
+    {
+      "path": "app/src/main/java/com/upcpocket/app/ui/nav/LodyBottomDock.kt",
+      "category": "new_compat",
+      "sha256": "ff5b455c390bd423bcb9b85a8447f0c0a37d578cdf56f274129f0796e00cc400"
+    },
+    {
+      "path": "app/src/main/java/com/upcpocket/app/ui/settings/AppearanceScreen.kt",
+      "category": "adapted_compat",
+      "sha256": "e47a9a4d618ff97df28c99e1f86918cf445e3e7fb1778b66a0ff6ccb3e2b112d"
+    },
+    {
+      "path": "app/src/main/java/com/upcpocket/app/update/CompatReleaseLinks.kt",
+      "category": "new_compat",
+      "sha256": "8c9f6c39d4adfbc054b7bba01e97937dfa594e6ddb792b3e5e4a65dd0549bedb"
+    },
+    {
+      "path": "app/src/main/java/com/upcpocket/app/update/UpdateControllerFactory.kt",
+      "category": "adapted_compat",
+      "sha256": "c1cf3919277030d03b4f3eb3a13b968644a6a9cf81b28889814ded7ffeba0307"
+    },
+    {
+      "path": "app/src/main/java/com/upcpocket/app/update/UpdateInstallation.kt",
+      "category": "new_compat",
+      "sha256": "20672ab1dbef517b8a3c47c99bde97897d019201be3968c6a47a6b525f7035db"
+    },
+    {
+      "path": "app/src/main/java/com/upcpocket/app/update/UpdateInstaller.kt",
+      "category": "adapted_compat",
+      "sha256": "eceed3c7b8b8ed85c0fa6063c26476e4fc2c24bcef82a678e48bae3a0188898d"
+    },
+    {
+      "path": "app/src/main/java/com/upcpocket/app/widget/TodoWidgetCompleteReceiver.kt",
+      "category": "inherited_compat",
+      "sha256": "7a7ae0ad0697735eb00590fc26bb9abfadaedb320061203b1d0ea4d25526efcb"
+    },
+    {
+      "path": "app/src/main/java/com/upcpocket/app/widget/WidgetIntents.kt",
+      "category": "inherited_compat",
+      "sha256": "2a5b10e49907274e1d75d666d076146c1ec1bf50aa5cf926db2945e8857ed679"
+    },
+    {
+      "path": "app/src/main/java/com/upcpocket/app/widget/WidgetUpdates.kt",
+      "category": "inherited_compat",
+      "sha256": "990181b3aa4843457cc0c85d26350cf8db4a0eb5ca29aacf1fcce2ba1bbf7a3e"
+    },
+    {
+      "path": "app/src/main/res/values/strings.xml",
+      "category": "inherited_compat",
+      "sha256": "1aa91107302b7627b7da51dad0201ab34c3aa4c243d57aeabd427c37ba3e621c"
+    },
+    {
+      "path": "app/src/test/java/com/upcpocket/app/core/HostPluginFaultIsolationTest.kt",
+      "category": "new_compat",
+      "sha256": "09f14a9cdc43f9d6c7738e0655c899f79ca4c6a7a293b2735337367e4de409b6"
+    },
+    {
+      "path": "app/src/test/java/com/upcpocket/app/ui/about/CompatUpdateSectionTest.kt",
+      "category": "adapted_compat",
+      "sha256": "c1692c49834e0782e0cb820329c19ee63b29889174a848ddade659ca3d12f061"
+    },
+    {
+      "path": "app/src/test/java/com/upcpocket/app/ui/nav/AppNavFadeTest.kt",
+      "category": "adapted_compat",
+      "sha256": "922fc8a45daca82a6d49b08f1bfb52e13d20c52d31c7952f9a06dca7d639d473"
+    },
+    {
+      "path": "app/src/test/java/com/upcpocket/app/ui/nav/CompatDockGestureTest.kt",
+      "category": "new_compat",
+      "sha256": "ba40746eded73e94db5f2994ff5200f077e27d642462ccaadf5dbe5bb3408136"
+    },
+    {
+      "path": "app/src/test/java/com/upcpocket/app/update/CompatInstallationTest.kt",
+      "category": "new_compat",
+      "sha256": "1df996d5064f6ef5a26d76d7c2a346ac4ed7a5a0ab4965054071e50c96e485a2"
+    },
+    {
+      "path": "app/src/test/java/com/upcpocket/app/update/UpdateManifestParserTest.kt",
+      "category": "adapted_compat",
+      "sha256": "436039456cc05b1ff8cc7c02e510d5e45445be561465c27072d4430a6b8cd7d5"
+    },
+    {
+      "path": "app/src/test/java/com/upcpocket/app/widget/WidgetSizeTest.kt",
+      "category": "inherited_compat",
+      "sha256": "a6ca4f5c220c8172df9aae17dfabbd64edc4f7724b2254e2cbcabc6bda1a53f0"
+    },
+    {
+      "path": "build.gradle.kts",
+      "category": "inherited_compat",
+      "sha256": "d0cd8b9262c4d85f645f4309aa9a577f5f8a27c5eaf8fe2b8fbef6674d64bd26"
+    },
+    {
+      "path": "core/AGENTS.md",
+      "category": "omitted_agent_instructions",
+      "sha256": null
+    },
+    {
+      "path": "core/designsystem/build.gradle.kts",
+      "category": "inherited_compat",
+      "sha256": "6453066f11e3581062a1d3196ca796d1b266f3c4489a03ce7430da66d297480a"
+    },
+    {
+      "path": "core/designsystem/src/main/kotlin/com/upcpocket/app/designsystem/WidgetRenderSupport.kt",
+      "category": "inherited_compat",
+      "sha256": "9bb0e8e4370542c7fcb73c65f5d7b1ad211f2de6e3843846756097fd8218e5b7"
+    },
+    {
+      "path": "core/designsystem/src/main/kotlin/com/upcpocket/app/ui/components/CommaGlassMaterial.kt",
+      "category": "new_compat",
+      "sha256": "ee90dc22aa96bee142b406d2199ed1b4094a7081e36dbac0e0d944255894e175"
+    },
+    {
+      "path": "core/designsystem/src/main/kotlin/com/upcpocket/app/ui/components/GlassWindows.kt",
+      "category": "adapted_compat",
+      "sha256": "871f243f41a5e7cc946376a90c97a5c42a3f58dc2de27b84249a352c260a24f9"
+    },
+    {
+      "path": "core/designsystem/src/main/kotlin/com/upcpocket/app/ui/theme/Theme.kt",
+      "category": "adapted_compat",
+      "sha256": "00e96a9e17a5ebca16d0a3a3257bcc6cca97db4d99ac5e0a5bb1602d12be39ce"
+    },
+    {
+      "path": "core/designsystem/src/test/kotlin/com/upcpocket/app/ui/components/CampusMotionTest.kt",
+      "category": "adapted_compat",
+      "sha256": "8254987507768e044ec9b05275219252c697fe59b89fcbac7a742cf0e99e9fcf"
+    },
+    {
+      "path": "core/designsystem/src/test/kotlin/com/upcpocket/app/ui/theme/ThemeStyleCompositionTest.kt",
+      "category": "new_compat",
+      "sha256": "8e81dce35e7479696ef33a6ff25097456dfe335bd8d47ea95aadc56e0839fec7"
+    },
+    {
+      "path": "core/upc-auth/src/main/kotlin/com/upcpocket/app/upcauth/SingleRequestConnectionRecovery.kt",
+      "category": "inherited_compat",
+      "sha256": "53d562a1c5675f47abc8cbb795a6fa054872b73f9589b2ad9d7ae2c7bc1fc865"
+    },
+    {
+      "path": "core/upc-auth/src/main/kotlin/com/upcpocket/app/upcauth/UpcAuthTransport.kt",
+      "category": "inherited_compat",
+      "sha256": "559422cebc1f3b367171d55f6d4ed6190aa8baa25c05676403ce0f818a52a9e6"
+    },
+    {
+      "path": "core/upc-auth/src/main/kotlin/com/upcpocket/app/upcauth/UpcChaoxingAuthenticator.kt",
+      "category": "inherited_compat",
+      "sha256": "227b0cceac46df0d6fee80a5e63cf197d1f0a3c1975f2f6f9eacf72f74c3c2d1"
+    },
+    {
+      "path": "core/upc-auth/src/main/kotlin/com/upcpocket/app/upcauth/UpcJwxtAuthenticator.kt",
+      "category": "inherited_compat",
+      "sha256": "498a9352d85bde8d36422a818e57035a7dfc3e6603c7a6d5da62c5e8b306922c"
+    },
+    {
+      "path": "core/upc-auth/src/main/kotlin/com/upcpocket/app/upcauth/UpcLibraryAuthenticator.kt",
+      "category": "inherited_compat",
+      "sha256": "c914d98b43e57574bb2ac1f70f716d7203b5b6f83820a67a0601c9ae5cb680ea"
+    },
+    {
+      "path": "core/upc-auth/src/test/kotlin/com/upcpocket/app/upcauth/UpcAuthTransportTest.kt",
+      "category": "inherited_compat",
+      "sha256": "edf6c076a61314fe3559774ef3662ca1b01710f5e8806b70692f10bba536312f"
+    },
+    {
+      "path": "feature/AGENTS.md",
+      "category": "omitted_agent_instructions",
+      "sha256": null
+    },
+    {
+      "path": "feature/campusmap/src/main/kotlin/com/upcpocket/app/campusmap/CampusMapLocation.kt",
+      "category": "inherited_compat",
+      "sha256": "8c6eb202268fa07e2bcd172749c9284bbea4a47f3a4a83f917c46cf805263374"
+    },
+    {
+      "path": "feature/card/AGENTS.md",
+      "category": "omitted_agent_instructions",
+      "sha256": null
+    },
+    {
+      "path": "feature/card/src/main/kotlin/com/upcpocket/app/widget/CardWidgetRenderer.kt",
+      "category": "inherited_compat",
+      "sha256": "addfede6e4cc0143601b1c1fdcc7ba1a62187a385b7b10a9bd24ed5ba7ffa283"
+    },
+    {
+      "path": "feature/jwxt/src/main/kotlin/com/upcpocket/app/jwxt/data/JwxtHttpClient.kt",
+      "category": "inherited_compat",
+      "sha256": "eb5e43dfcfdc5ddb33ee1c58db4f3568ccb49d5cda10978508eaca84dd565b98"
+    },
+    {
+      "path": "feature/library/AGENTS.md",
+      "category": "omitted_agent_instructions",
+      "sha256": null
+    },
+    {
+      "path": "feature/library/src/main/kotlin/com/upcpocket/app/ui/library/ChaoxingSeatScreen.kt",
+      "category": "inherited_compat",
+      "sha256": "424913061683ec3950e237e1a1ff2e8cd67a9a41d0e7d7994a03a23b7c7a4c23"
+    },
+    {
+      "path": "feature/power/src/main/kotlin/com/upcpocket/app/widget/PowerWidgetRenderer.kt",
+      "category": "inherited_compat",
+      "sha256": "b61ab90e6fc5d78cc47f413fd6e17479fb667b7fa034d3bae75ca503612325b1"
+    },
+    {
+      "path": "feature/timetable/AGENTS.md",
+      "category": "omitted_agent_instructions",
+      "sha256": null
+    },
+    {
+      "path": "feature/todo/AGENTS.md",
+      "category": "omitted_agent_instructions",
+      "sha256": null
+    },
+    {
+      "path": "feature/todo/src/main/kotlin/com/upcpocket/app/todo/TodoWidgetRenderer.kt",
+      "category": "inherited_compat",
+      "sha256": "23055294740c63cebd6ca71549f8d78062910c232d4df25acbf9691e4ba289cb"
+    },
+    {
+      "path": "feature/todo/src/main/kotlin/com/upcpocket/app/todo/reminder/TodoAlarmScheduler.kt",
+      "category": "inherited_compat",
+      "sha256": "02488e94e4daea52297a33c4b97bf2e3f807bbbf34467a47e2f138c758afb0dc"
+    },
+    {
+      "path": "feature/todo/src/main/kotlin/com/upcpocket/app/todo/reminder/TodoReminderAccess.kt",
+      "category": "inherited_compat",
+      "sha256": "cf766f238412d9cc046cf8fe330775f6ea6557f9626988fcb5c978fa304186a2"
+    },
+    {
+      "path": "feature/todo/src/main/kotlin/com/upcpocket/app/ui/todo/TodoScreen.kt",
+      "category": "adapted_compat",
+      "sha256": "1300011e332436dd490719ec0ec5ceb4f8fb419767611cea37143cab126cea0d"
+    },
+    {
+      "path": "feature/todo/src/main/res/layout-v31/widget_todo_completion_control.xml",
+      "category": "inherited_compat",
+      "sha256": "f721a6e9571dd4cf92e92b99cabb490a8427ade6abb8db6f1b3c096ac989bb97"
+    },
+    {
+      "path": "feature/todo/src/main/res/layout/widget_todo.xml",
+      "category": "inherited_compat",
+      "sha256": "f78923a3d7bae75fe834e6c8f778249b34b6b36ddad05db3f5bb0740e3cfff1c"
+    },
+    {
+      "path": "feature/todo/src/main/res/layout/widget_todo_completion_control.xml",
+      "category": "inherited_compat",
+      "sha256": "e3d6f50435f8bd6dcdb25c85984fb5dc3499700121e19cd1cc0a0a035b4d6560"
+    },
+    {
+      "path": "feature/todo/src/test/kotlin/com/upcpocket/app/todo/TodoWidgetRendererTest.kt",
+      "category": "inherited_compat",
+      "sha256": "b6325255564433c7c55e05dabc2ebb313deb38e9a30ae021b1612bb8e8d1d8c4"
+    },
+    {
+      "path": "gradle.properties",
+      "category": "adapted_compat",
+      "sha256": "9ad8085979d86a002b7be31a1cabac91d3d4566bcf9b22b5fd0cd723d02fd71f"
+    },
+    {
+      "path": "gradle/libs.versions.toml",
+      "category": "adapted_compat",
+      "sha256": "e770cf841e551ce9748e5818f73665a918277187d2d05d8ea38a6928f4b61c58"
+    },
+    {
+      "path": "gradle/wrapper/gradle-wrapper.properties",
+      "category": "inherited_compat",
+      "sha256": "e4e75a53713286bcf2a412616029aaf84d128696e3dac721164ed19a74002675"
+    }
+  ]
+}

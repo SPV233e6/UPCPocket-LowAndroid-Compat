@@ -17,7 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28, 29, 31], application = Application::class)
+@Config(sdk = [28, 29, 30], application = Application::class)
 class CompatUpdateSectionTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -38,5 +38,9 @@ class CompatUpdateSectionTest {
         composeRule.onNodeWithText("检查更新").assertDoesNotExist()
         composeRule.onNodeWithText("打开兼容版发布页").performClick()
         assertEquals("https://github.com/SPV233e6/UPCPocket-LowAndroid-Compat/releases", opened)
+        composeRule.onNodeWithText("浏览器下载当前版本 APK").performClick()
+        assertEquals("https://github.com/SPV233e6/UPCPocket-LowAndroid-Compat/releases/download/v2.2.1-Android9/v2.2.1-Android9.apk", opened)
+        composeRule.onNodeWithText("查看当前版本 SHA256SUMS.txt").performClick()
+        assertEquals("https://github.com/SPV233e6/UPCPocket-LowAndroid-Compat/releases/download/v2.2.1-Android9/SHA256SUMS.txt", opened)
     }
 }

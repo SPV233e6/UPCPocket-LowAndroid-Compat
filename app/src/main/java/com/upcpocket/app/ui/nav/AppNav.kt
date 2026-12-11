@@ -1,7 +1,7 @@
 /*
  * 悬浮胶囊 dock 的视觉/覆盖层结构移植自 ZZUPocket（3beuml/ZZUPocket），
  * AppNav.kt at commit dda318e9b37d8b65991a965e72fd4dd40b630a20。
- * Copyright (c) 2026 3beuml, MIT License；完整许可见仓库根 LICENSE。
+ * Copyright (c) 2026 3beuml, MIT License；完整许可见 app/src/main/assets/third-party/zzupocket/LICENSE。
  * 本项目只保留首页、课表（或专注，含本机日程待办）、服务、专注四个一级入口，
  * 并补足 Pager、主题/无障碍与页面安全余量适配。
  */
@@ -34,7 +34,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -74,6 +73,7 @@ import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -110,6 +110,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.scrollBy
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -131,6 +132,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.upcpocket.app.account.SchoolAccountScreen
 import com.upcpocket.app.account.api.blocksPersonalSessions
 import com.upcpocket.app.account.api.SchoolAccountState
@@ -142,6 +146,7 @@ import com.upcpocket.app.data.prefs.UiPrefs
 import com.upcpocket.app.curriculum.CurriculumPlugin
 import com.upcpocket.app.designsystem.DarkMode
 import com.upcpocket.app.designsystem.UiStyle
+import com.upcpocket.app.designsystem.usesLodyGlass
 import com.upcpocket.app.directory.DirectoryPlugin
 import com.upcpocket.app.focus.FOCUS_MAIN_ROUTE
 import com.upcpocket.app.focus.FOCUS_STATS_ROUTE
@@ -155,6 +160,7 @@ import com.upcpocket.app.plugin.ui.PluginRouteId
 import com.upcpocket.app.plugin.ui.PluginSectionHost
 import com.upcpocket.app.plugin.ui.UiSurface
 import com.upcpocket.app.power.POWER_ELECTRICITY_ROUTE
+import com.upcpocket.app.power.POWER_GUZHENKOU_ROUTE
 import com.upcpocket.app.power.POWER_TANGDAOWAN_ROUTE
 import com.upcpocket.app.timetable.LocalTimetableDisplayPreference
 import com.upcpocket.app.timetable.LocalTimetableModuleLayout
@@ -177,6 +183,8 @@ import com.upcpocket.app.ui.todo.LocalTodoListBack
 import com.upcpocket.app.ui.todo.TodoScheduleSection
 import com.upcpocket.app.ui.about.AboutScreen
 import com.upcpocket.app.ui.about.UpdateDialogHost
+import com.upcpocket.app.ui.components.LocalAdaptiveLayoutInfo
+import com.upcpocket.app.ui.components.ProvideAdaptiveLayoutInfo
 import com.upcpocket.app.ui.components.rememberCampusReducedMotion
 import com.upcpocket.app.ui.components.CampusMotion
 import com.upcpocket.app.ui.components.CampusFocusNavigation
@@ -191,8 +199,12 @@ import com.upcpocket.app.ui.components.rememberCampusTabInput
 import com.upcpocket.app.ui.components.glassBorder
 import com.upcpocket.app.ui.components.glassHighlight
 import com.upcpocket.app.ui.components.glassThemeBackdrop
+import com.upcpocket.app.ui.components.commaGlassPane
 import com.upcpocket.app.ui.components.isGlassSheetVisible
-import com.upcpocket.app.ui.components.isModalSheetVisible
+import com.upcpocket.app.ui.components.rememberModalSheetVisible
+import com.upcpocket.app.ui.components.lody.LocalLodyBackdrop
+import com.upcpocket.app.ui.components.lody.lodyBackdropSource
+import com.upcpocket.app.ui.components.lody.rememberLodyBackdrop
 import com.upcpocket.app.ui.focus.LocalFocusTodoSlot
 import com.upcpocket.app.ui.components.CampusBackTransition
 import com.upcpocket.app.ui.components.CampusBackPreview
@@ -202,6 +214,7 @@ import com.upcpocket.app.ui.components.rememberCampusBackFocus
 import com.upcpocket.app.ui.components.track
 import com.upcpocket.app.ui.home.HomeScreen
 import com.upcpocket.app.ui.learning.LearningPlatformsScreen
+import com.upcpocket.app.learning.LearningAssignmentsPlugin
 import com.upcpocket.app.ui.nav.kyant.LiquidBottomTab
 import com.upcpocket.app.ui.nav.kyant.LiquidBottomTabs
 import com.upcpocket.app.ui.official.OfficialWebScreen
@@ -216,6 +229,7 @@ import com.upcpocket.app.ui.theme.LocalUiStyle
 import com.upcpocket.app.ui.theme.UPC_BRAND_BLUE
 import com.upcpocket.app.ui.theme.appScaffoldContainerColor
 import com.upcpocket.app.widget.WidgetLaunchTarget
+import com.upcpocket.app.weizhen.WeizhenPlugin
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
@@ -268,6 +282,8 @@ fun AppNav(
     onLaunchConsumed: () -> Unit = {},
     openTodo: Boolean = false,
     onTodoConsumed: () -> Unit = {},
+    storedPrefsOverride: UiPrefs? = null,
+    hasStoredPrefsOverride: Boolean = false,
 ) {
     val reducedMotion = rememberCampusReducedMotion()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -310,7 +326,7 @@ fun AppNav(
         agendaOrigin = request to origin
         agendaRequest = request
     }
-    var homeInteractionActive by remember { mutableStateOf(false) }
+    val homeInteractionActiveState = remember { mutableStateOf(false) }
     val personalAgenda = rememberTimetablePersonalAgenda(
         store = personalScheduleStore,
         openCreate = { date ->
@@ -335,8 +351,12 @@ fun AppNav(
     val accountState by AppGraph.account.state.collectAsStateWithLifecycle()
     val legacyCardStudentId by AppGraph.cardInputRepository.studentId
         .collectAsStateWithLifecycle(initialValue = "")
-    val storedPrefs: UiPrefs? by AppGraph.uiPrefsStore.flow
-        .collectAsStateWithLifecycle(initialValue = null)
+    val collectedPrefs: UiPrefs? by if (hasStoredPrefsOverride) {
+        remember { mutableStateOf(null) }
+    } else {
+        AppGraph.uiPrefsStore.flow.collectAsStateWithLifecycle(initialValue = null)
+    }
+    val storedPrefs = if (hasStoredPrefsOverride) storedPrefsOverride else collectedPrefs
     val prefs = storedPrefs ?: UiPrefs()
     val homeMaskPreference = homeOverviewMaskPreference(storedPrefs)
     val preferredCampus = storedPrefs?.preferredCampus
@@ -363,20 +383,24 @@ fun AppNav(
         Box(Modifier.fillMaxSize().background(appScaffoldContainerColor()))
         return
     }
-    val pluginDestinations = visiblePluginTabs(pluginUi.bottomNav, todoHost.embedTodo)
-        .map { tab ->
-            Destination(
-                route = tab.route.value,
-                label = tab.label,
-                icon = tab.icon.filledIcon(),
-                outlinedIcon = tab.icon.outlinedIcon(),
-                order = tab.order,
-                page = pluginUi.page(tab.route),
-            )
-        }.sortedWith(compareBy({ it.order }, { it.route }))
+    val pluginDestinations = remember(pluginUi, todoHost.embedTodo) {
+        visiblePluginTabs(pluginUi.bottomNav, todoHost.embedTodo)
+            .map { tab ->
+                Destination(
+                    route = tab.route.value,
+                    label = tab.label,
+                    icon = tab.icon.filledIcon(),
+                    outlinedIcon = tab.icon.outlinedIcon(),
+                    order = tab.order,
+                    page = pluginUi.page(tab.route),
+                )
+            }.sortedWith(compareBy({ it.order }, { it.route }))
+    }
     // 首页由宿主固定在最左，服务广场排在课表之后；插件 tab 按各自 order 排序合并。
-    val destinations = listOf(hostHome) +
-        (pluginDestinations + hostServices).sortedWith(compareBy({ it.order }, { it.route }))
+    val destinations = remember(pluginDestinations) {
+        listOf(hostHome) +
+            (pluginDestinations + hostServices).sortedWith(compareBy({ it.order }, { it.route }))
+    }
     val allServiceEntries = remember(pluginUi) {
         pluginUi.entriesIn(UiSurface.HOME_SERVICES, UiSurface.SERVICE_DIRECTORY)
     }
@@ -434,11 +458,12 @@ fun AppNav(
     }
 
     val density = LocalDensity.current
-    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    val imeInsets = WindowInsets.ime
+    val imeVisible by remember(imeInsets, density) {
+        derivedStateOf { imeInsets.getBottom(density) > 0 }
+    }
     val dockVisible = onMain && !imeVisible
     val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val mainDockClearance = DOCK_CLEARANCE + navigationBottom
-    val dockClearance = if (dockVisible) mainDockClearance else 0.dp
 
     val homePageIndex = pageIndexForRoute(destinationRoutes, AppRoutes.HOME).coerceAtLeast(0)
     val backToHomeEnabled by remember(pagerState, homePageIndex) {
@@ -446,11 +471,26 @@ fun AppNav(
             pagerState.currentPage != homePageIndex || pagerState.currentPageOffsetFraction != 0f
         }
     }
-    val modalVisible = isModalSheetVisible()
+    val modalVisibleState = rememberModalSheetVisible()
+    val backEnabled by remember(
+        onMain,
+        visibleBackStackEntryResumed,
+        backToHomeEnabled,
+        agendaRequest,
+        modalVisibleState,
+    ) {
+        derivedStateOf {
+            onMain &&
+                visibleBackStackEntryResumed &&
+                backToHomeEnabled &&
+                agendaRequest == null &&
+                !modalVisibleState.value &&
+                !homeInteractionActiveState.value
+        }
+    }
     val back = rememberCampusBackTransition(
         sceneKey = backStackEntry?.id to pagerState.settledPage,
-        enabled = onMain && visibleBackStackEntryResumed && backToHomeEnabled &&
-            agendaRequest == null && !modalVisible && !homeInteractionActive,
+        enabled = backEnabled,
     )
     val backGate = remember { MainBackGate() }
 
@@ -542,13 +582,9 @@ fun AppNav(
     }
 
     fun openGuzhenkouPowerPage() {
-        backGate.interrupt()
-        back.interrupt()
-        val link = OfficialWebCatalog.all.firstOrNull {
-            it.serviceId == OfficialWebCatalog.GUZHENKOU_POWER_SERVICE_ID
-        }
-        if (link != null) {
-            OfficialWebCatalog.open(context, link)
+        val page = pluginUi.page(POWER_GUZHENKOU_ROUTE)
+        if (powerService != null && page != null) {
+            openPluginRoute(page.routeId)
         } else {
             switchTab(AppRoutes.HOME)
         }
@@ -609,7 +645,12 @@ fun AppNav(
                 openCardBalancePage()
             }
             WidgetLaunchTarget.POWER_TANGDAOWAN -> {
-                openTangdaowanPowerPage()
+                val campus = powerService?.cached()?.campus
+                if (campus == com.upcpocket.app.data.power.PowerCampus.GUZHENKOU) {
+                    openGuzhenkouPowerPage()
+                } else {
+                    openTangdaowanPowerPage()
+                }
             }
             WidgetLaunchTarget.TIMETABLE -> {
                 if (TIMETABLE_ROUTE.value in tabRoutes) {
@@ -626,27 +667,6 @@ fun AppNav(
         onLaunchConsumed()
     }
 
-    val homePageSettled by remember(pagerState, homePageIndex, onMain) {
-        derivedStateOf {
-            onMain &&
-                pagerState.currentPage == homePageIndex &&
-                pagerState.targetPage == homePageIndex &&
-                pagerState.currentPageOffsetFraction == 0f &&
-                !pagerState.isScrollInProgress
-        }
-    }
-    val allowAutomaticUpdatePrompt = shouldAllowAutomaticUpdatePrompt(
-        homePageSettled = homePageSettled,
-        accountState = accountState,
-        currentEntryResumed = visibleBackStackEntryResumed,
-        pendingComponentNavigation = launchTarget != null,
-        pendingTodoNavigation = openTodo,
-        agendaEditorVisible = agendaRequest != null,
-        homeInteractionActive = homeInteractionActive,
-        imeVisible = imeVisible,
-        blockingOverlayVisible = isModalSheetVisible(),
-    )
-    val allowManualUpdatePrompt = currentRoute == AppRoutes.ABOUT
     val returnFocus = rememberCampusBackFocus()
     val focusTrail = rememberSaveable(saver = MainFocusTrail.Saver) { MainFocusTrail() }
 
@@ -732,13 +752,50 @@ fun AppNav(
         DarkMode.LIGHT -> false
         DarkMode.SYSTEM -> isSystemInDarkTheme()
     }
-    val glass = LocalUiStyle.current == UiStyle.LIQUID_GLASS
-    // 光学底栏只在 API 33+ 启用；31–32 保留现有 Material 3 底栏。
-    val opticalDock = glass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    val drawDock = dockVisible && !isGlassSheetVisible()
-    val dockBackdrop = if (opticalDock) glassThemeBackdrop() else null
+    val uiStyle = LocalUiStyle.current
+    val commaGlass = uiStyle == UiStyle.COMMA_GLASS
+    val lodyGlass = uiStyle.usesLodyGlass
+    // 光学底栏只在 API 33+ 启用；新样式在 31–32 使用静态材质。
+    val opticalDock = commaGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val view = LocalView.current
     val rootContainerColor = appScaffoldContainerColor()
     val slideSign = if (rtl) -1 else 1
+
+    ProvideAdaptiveLayoutInfo(Modifier.fillMaxSize()) { adaptive ->
+        val useRail = adaptive.useNavigationRail
+        val mainDockClearance = if (useRail) navigationBottom else DOCK_CLEARANCE + navigationBottom
+        val dockClearance = if (useRail) {
+            navigationBottom
+        } else if (dockVisible) {
+            mainDockClearance
+        } else {
+            0.dp
+        }
+        val glassSheetVisible = isGlassSheetVisible()
+        val drawBottomDock = !useRail && dockVisible && !glassSheetVisible
+        val drawRail = useRail && onMain && !glassSheetVisible
+        val captureHeight = dockClearance + 40.dp
+        val pageBackdrop = if (opticalDock && drawBottomDock && onMain && foreground &&
+            visibleBackStackEntryResumed && view.isHardwareAccelerated
+        ) {
+            rememberLayerBackdrop(onDraw = remember(captureHeight) {
+                {
+                    val contentScope = this
+                    val top = (size.height - captureHeight.toPx()).coerceAtLeast(0f)
+                    clipRect(top = top) {
+                        contentScope.drawContent()
+                    }
+                }
+            })
+        } else null
+        val themeBackdrop = if (opticalDock) glassThemeBackdrop() else null
+        val dockBackdrop = if (pageBackdrop != null && themeBackdrop != null) {
+            rememberCombinedBackdrop(themeBackdrop, pageBackdrop)
+        } else pageBackdrop
+        val lodyDockBackdrop = rememberLodyBackdrop(
+            pageColor = MaterialTheme.colorScheme.surface,
+            active = lodyGlass && (drawBottomDock || drawRail) && onMain && foreground && visibleBackStackEntryResumed,
+        )
 
     CompositionLocalProvider(
         LocalDockClearance provides dockClearance,
@@ -749,6 +806,39 @@ fun AppNav(
                 .fillMaxSize()
                 .background(rootContainerColor),
         ) {
+            Row(Modifier.fillMaxSize()) {
+                AnimatedVisibility(
+                    visible = drawRail,
+                    enter = if (reducedMotion) EnterTransition.None else {
+                        fadeIn(tween(CampusMotion.MICRO_MS)) + slideInHorizontally(
+                            tween(CampusMotion.MICRO_MS, easing = CampusMotion.EaseOutStrong),
+                        ) { -it / 2 }
+                    },
+                    exit = if (reducedMotion) ExitTransition.None else {
+                        fadeOut(tween(CampusMotion.EXIT_MS)) + slideOutHorizontally(
+                            tween(CampusMotion.EXIT_MS, easing = FastOutLinearInEasing),
+                        ) { -it / 2 }
+                    },
+                    modifier = Modifier.mainNavigationGuard(drawRail),
+                ) {
+                    CompositionLocalProvider(LocalLodyBackdrop provides lodyDockBackdrop) {
+                        AdaptiveNavigationRail(
+                            destinations = destinations,
+                            pagerState = pagerState,
+                            dockDark = dockDark,
+                            onSelect = { index ->
+                                destinations.getOrNull(index)?.let {
+                                    switchTab(
+                                        it.route,
+                                        tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                                        tabClick = true,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                }
+                Box(Modifier.weight(1f).fillMaxHeight()) {
             AppNavFade(
                 scene = backStackEntry?.let { entry ->
                     entry.id to (if (onMain) destinations.getOrNull(pagerState.settledPage)?.route else null)
@@ -782,7 +872,7 @@ fun AppNav(
             ) {
                 composable(MAIN_ROUTE) { mainEntry ->
                     // Keep main-tab dock clearance stable while navigating to or from secondary screens.
-                    val sourceClearance = if (!imeVisible) mainDockClearance else 0.dp
+                    val sourceClearance = if (useRail) navigationBottom else if (!imeVisible) mainDockClearance else 0.dp
                     val homeBody: @Composable () -> Unit = {
                         HomeScreen(
                             returnFocus = returnFocus,
@@ -817,7 +907,7 @@ fun AppNav(
                             homeCustomMotto = prefs.homeCustomMotto,
                             homeOverviewMasked = homeMaskPreference.masked,
                             homeOverviewMaskControlEnabled = homeMaskPreference.controlEnabled,
-                            onHomeInteractionChanged = { homeInteractionActive = it },
+                            onHomeInteractionChanged = { homeInteractionActiveState.value = it },
                             onHomeOverviewMaskChange = { masked ->
                                 if (homeMaskPreference.controlEnabled) {
                                     scope.launch {
@@ -839,16 +929,20 @@ fun AppNav(
                     val homeContent = remember { movableContentOf { currentHomeBody() } }
                     val safeInsets = WindowInsets.safeDrawing
                     val layoutDirection = LocalLayoutDirection.current
-                    val safeLeft = safeInsets.getLeft(density, layoutDirection).toFloat()
-                    val safeRight = safeInsets.getRight(density, layoutDirection).toFloat()
-                    val safeTop = safeInsets.getTop(density).toFloat()
-                    val safeBottom = safeInsets.getBottom(density).toFloat()
                     MainPagerLayer(
                         showPreview = back.showPreview,
                         interactive = backStackEntry === mainEntry,
                         previewModifier = Modifier.drawWithContent {
-                            clipRect(safeLeft, safeTop, (size.width - safeRight).coerceAtLeast(safeLeft),
-                                (size.height - safeBottom).coerceAtLeast(safeTop)) { this@drawWithContent.drawContent() }
+                            val safeLeft = safeInsets.getLeft(this, layoutDirection).toFloat()
+                            val safeRight = safeInsets.getRight(this, layoutDirection).toFloat()
+                            val safeTop = safeInsets.getTop(this).toFloat()
+                            val safeBottom = safeInsets.getBottom(this).toFloat()
+                            clipRect(
+                                safeLeft,
+                                safeTop,
+                                (size.width - safeRight).coerceAtLeast(safeLeft),
+                                (size.height - safeBottom).coerceAtLeast(safeTop),
+                            ) { this@drawWithContent.drawContent() }
                         },
                         previewHome = {
                             CompositionLocalProvider(
@@ -858,10 +952,19 @@ fun AppNav(
                             ) { homeContent() }
                         },
                     ) { availableWidth ->
-                        val wide = availableWidth - with(density) { (safeLeft + safeRight).toDp() } >= 600.dp
+                        val wide by remember(availableWidth, safeInsets, density, layoutDirection) {
+                            derivedStateOf {
+                                availableWidth - with(density) {
+                                    (safeInsets.getLeft(density, layoutDirection) +
+                                        safeInsets.getRight(density, layoutDirection)).toDp()
+                                } >= 600.dp
+                            }
+                        }
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier.fillMaxSize()
+                                .then(if (pageBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier)
+                                .then(if (lodyDockBackdrop != null) Modifier.lodyBackdropSource(lodyDockBackdrop) else Modifier)
                                 .campusBackForeground(back, wide = wide, insets = WindowInsets.safeDrawing)
                                 .reducedPagerGesture(
                                     enabled = reducedMotion && !imeVisible,
@@ -1138,14 +1241,21 @@ fun AppNav(
                 }
                 composable(AppRoutes.OFFICIAL_WEB) { entry ->
                     SecondaryNavScene(entry.id, backStackEntry === entry) {
-                    OfficialWebScreen(onBack = { navController.popBackStack() })
+                    OfficialWebScreen(onBack = { navController.popBackStack() }, active = backStackEntry === entry && visibleBackStackEntryResumed)
 
                     }
                 }
                 composable(AppRoutes.LEARNING_PLATFORMS) { entry ->
                     SecondaryNavScene(entry.id, backStackEntry === entry) {
-                    LearningPlatformsScreen(onBack = { navController.popBackStack() })
-
+                        LearningPlatformsScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpenAssignments = pluginUi.page(LearningAssignmentsPlugin.ROUTE)?.let { page ->
+                                { openPluginRoute(page.routeId) }
+                            },
+                            onOpenWeizhen = pluginUi.page(WeizhenPlugin.ROUTE)?.let { page ->
+                                { openPluginRoute(page.routeId) }
+                            },
+                        )
                     }
                 }
                 composable(AppRoutes.ABOUT) { entry ->
@@ -1158,38 +1268,13 @@ fun AppNav(
 
             }
 
-            UpdateDialogHost(
-                allowAutomaticPrompt = allowAutomaticUpdatePrompt,
-                allowManualPrompt = allowManualUpdatePrompt,
-            )
-
-            // 课表日期入口、周网格日期和周课表卡片都只提交编辑请求；表单、校验
-            // 与写入统一由待办插件的宿主处理。
-            val pendingAgendaRequest = agendaRequest
-            if (todoStore != null && personalScheduleStore != null) {
-                AgendaEditorHost(
-                    todoStore = todoStore,
-                    personalScheduleStore = personalScheduleStore,
-                    request = pendingAgendaRequest,
-                    // Keep the closing request's anchor through its exit; a new request always replaces it.
-                    origin = agendaOrigin?.takeIf { pendingAgendaRequest == null || it.first === pendingAgendaRequest }?.second,
-                    onDismiss = {
-                        // 按引用判断：旧面板异步完成不能清掉之后重新打开的同日/同 ID
-                        // 请求，只有仍是同一请求实例时才关闭。
-                        if (agendaRequest === pendingAgendaRequest) {
-                            agendaRequest = null
-                        }
-                    },
-                )
-            }
-
-            AnimatedVisibility(
-                visible = drawDock,
+            androidx.compose.animation.AnimatedVisibility(
+                visible = drawBottomDock,
                 enter = floatingDockEnterTransition(reducedMotion),
                 exit = floatingDockExitTransition(reducedMotion),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .mainNavigationGuard(drawDock),
+                    .mainNavigationGuard(drawBottomDock),
             ) {
                 val dockAnimation: AnimationSpec<Float> = remember(opticalDock) {
                     if (opticalDock) {
@@ -1201,7 +1286,16 @@ fun AppNav(
                 val selectTab: (Int) -> Unit = { index ->
                     destinations.getOrNull(index)?.let { switchTab(it.route, dockAnimation, tabClick = true) }
                 }
-                if (dockBackdrop != null) {
+                if (lodyGlass) {
+                    CompositionLocalProvider(LocalLodyBackdrop provides lodyDockBackdrop) {
+                        LodyBottomDock(
+                            destinations = destinations,
+                            pagerState = pagerState,
+                            onSelect = selectTab,
+                            modifier = Modifier,
+                        )
+                    }
+                } else if (dockBackdrop != null) {
                     KyantDock(
                         destinations = destinations,
                         pagerState = pagerState,
@@ -1231,8 +1325,46 @@ fun AppNav(
                     )
                 }
             }
+                }
+            }
+
+            AppUpdateDialogHost(
+                pagerState = pagerState,
+                homePageIndex = homePageIndex,
+                onMain = onMain,
+                accountState = accountState,
+                currentEntryResumed = visibleBackStackEntryResumed,
+                pendingComponentNavigation = launchTarget != null,
+                pendingTodoNavigation = openTodo,
+                agendaEditorVisible = agendaRequest != null,
+                homeInteractionActiveState = homeInteractionActiveState,
+                imeVisible = imeVisible,
+                blockingOverlayVisibleState = modalVisibleState,
+                allowManualPrompt = currentRoute == AppRoutes.ABOUT,
+            )
+
+            // 课表日期入口、周网格日期和周课表卡片都只提交编辑请求；表单、校验
+            // 与写入统一由待办插件的宿主处理。
+            val pendingAgendaRequest = agendaRequest
+            if (todoStore != null && personalScheduleStore != null) {
+                AgendaEditorHost(
+                    todoStore = todoStore,
+                    personalScheduleStore = personalScheduleStore,
+                    request = pendingAgendaRequest,
+                    // Keep the closing request's anchor through its exit; a new request always replaces it.
+                    origin = agendaOrigin?.takeIf { pendingAgendaRequest == null || it.first === pendingAgendaRequest }?.second,
+                    onDismiss = {
+                        // 按引用判断：旧面板异步完成不能清掉之后重新打开的同日/同 ID
+                        // 请求，只有仍是同一请求实例时才关闭。
+                        if (agendaRequest === pendingAgendaRequest) {
+                            agendaRequest = null
+                        }
+                    },
+                )
+            }
         }
         }
+    }
     }
 }
 
@@ -1420,9 +1552,7 @@ internal fun FloatingDock(
         )
         return
     }
-    // API 31–32 不使用玻璃底栏，保持现有 Material 3 底栏。
-    val glass = style == UiStyle.LIQUID_GLASS &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val glass = style == UiStyle.COMMA_GLASS
     val capsuleTarget = dockTarget ?: selectedIndex
     val reducedAlphas = if (reducedMotion && !glass) {
         rememberReducedSlotAlphas(capsuleTarget, destinations.size)
@@ -1440,11 +1570,12 @@ internal fun FloatingDock(
         else -> 6.dp
     }
     val selectedBubble = when {
-        glass -> scheme.primary.copy(alpha = if (dockDark) 0.24f else 0.16f)
+        glass -> scheme.onSurface.copy(alpha = if (dockDark) 0.20f else 0.12f)
         dockDark -> scheme.primaryContainer
         else -> scheme.secondaryContainer.copy(alpha = 0.85f)
     }
     val selectedTint = when {
+        glass -> scheme.onSurface
         dockDark && !glass -> scheme.onPrimaryContainer
         else -> scheme.primary
     }
@@ -1479,7 +1610,11 @@ internal fun FloatingDock(
                 }.campusTabInput(tabInput)
             } else Modifier
             Row(
-                Modifier.fillMaxSize().then(liquidIndicator).then(capsule).selectableGroup(),
+                Modifier.fillMaxSize().then(liquidIndicator).then(capsule)
+                    .then(if (glass) Modifier.compatDockGesture(destinations.size, selectedIndex) {
+                        onSelect(it, tabInput.durationMillis)
+                    } else Modifier)
+                    .selectableGroup(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 destinations.forEachIndexed { index, destination ->
@@ -1540,9 +1675,7 @@ internal fun FloatingDock(
                     ambientColor = shadowColor,
                     spotColor = shadowColor,
                 )
-                .clip(dockShape)
-                .background(dockColor, dockShape)
-                .border(glassBorder(0.85.dp), dockShape)
+                .commaGlassPane(dockShape, dockColor)
                 .testTag("floating_dock"),
         ) {
             dockContent()
@@ -1704,9 +1837,10 @@ internal fun UpcFloatingDock(
                 input = tabInput,
                 brush = activePillBrush,
                 border = activePillBorder,
+                rebound = false,
                 drawOverlay = { bounds, slotAlpha ->
                     if (bounds != null) {
-                        pillClip.reset()
+                        pillClip.rewind()
                         pillClip.addRoundRect(RoundRect(bounds, CornerRadius(minOf(bounds.width, bounds.height) / 2f)))
                     }
                     val slotWidth = size.width / destinations.size
@@ -1838,6 +1972,47 @@ private fun DockTabIcon(
     }
 }
 
+@Composable
+private fun AppUpdateDialogHost(
+    pagerState: PagerState,
+    homePageIndex: Int,
+    onMain: Boolean,
+    accountState: SchoolAccountState,
+    currentEntryResumed: Boolean,
+    pendingComponentNavigation: Boolean,
+    pendingTodoNavigation: Boolean,
+    agendaEditorVisible: Boolean,
+    homeInteractionActiveState: State<Boolean>,
+    imeVisible: Boolean,
+    blockingOverlayVisibleState: State<Boolean>,
+    allowManualPrompt: Boolean,
+) {
+    val homePageSettled by remember(pagerState, homePageIndex, onMain) {
+        derivedStateOf {
+            onMain &&
+                pagerState.currentPage == homePageIndex &&
+                pagerState.targetPage == homePageIndex &&
+                pagerState.currentPageOffsetFraction == 0f &&
+                !pagerState.isScrollInProgress
+        }
+    }
+    val allowAutomaticPrompt = shouldAllowAutomaticUpdatePrompt(
+        homePageSettled = homePageSettled,
+        accountState = accountState,
+        currentEntryResumed = currentEntryResumed,
+        pendingComponentNavigation = pendingComponentNavigation,
+        pendingTodoNavigation = pendingTodoNavigation,
+        agendaEditorVisible = agendaEditorVisible,
+        homeInteractionActive = homeInteractionActiveState.value,
+        imeVisible = imeVisible,
+        blockingOverlayVisible = blockingOverlayVisibleState.value,
+    )
+    UpdateDialogHost(
+        allowAutomaticPrompt = allowAutomaticPrompt,
+        allowManualPrompt = allowManualPrompt,
+    )
+}
+
 internal fun shouldAllowAutomaticUpdatePrompt(
     homePageSettled: Boolean,
     accountState: SchoolAccountState,
@@ -1924,9 +2099,22 @@ internal fun MainPagerLayer(
     previewHome: @Composable () -> Unit,
     content: @Composable (Dp) -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize().mainNavigationGuard(interactive)) {
+    val density = LocalDensity.current
+    val fallbackWidth = LocalAdaptiveLayoutInfo.current.widthDp
+    var containerWidth by remember(fallbackWidth) { mutableStateOf(fallbackWidth) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onSizeChanged { size ->
+                val measured = with(density) { size.width.toDp() }
+                if (measured > 0.dp && measured != containerWidth) {
+                    containerWidth = measured
+                }
+            }
+            .mainNavigationGuard(interactive),
+    ) {
         if (showPreview) CampusBackPreview(Modifier.fillMaxSize().then(previewModifier)) { previewHome() }
-        content(maxWidth)
+        content(containerWidth)
     }
 }
 

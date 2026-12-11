@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.upcpocket.app.designsystem.UiStyle
+import com.upcpocket.app.designsystem.usesGlassMaterials
 import com.upcpocket.app.ui.theme.LocalUiStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -109,7 +111,7 @@ private fun Modifier.pickerSelectionGlint(shape: Shape, progress: State<Float>):
 
 /**
  * 保留当前 String 输入框 API 与原生焦点、错误、禁用、选择和 IME 行为。
- * 常态背景透明，焦点仅增加极轻主题色；原生边框、错误、光标及文字颜色保持不变。
+ * 液态玻璃风格使用中性容器；原生边框、错误、光标及文字颜色保持不变。
  */
 @Composable
 fun GlassOutlinedTextField(
@@ -137,7 +139,10 @@ fun GlassOutlinedTextField(
     shape: Shape = OutlinedTextFieldDefaults.shape,
     colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
 ) {
-    val glass = LocalUiStyle.current == UiStyle.LIQUID_GLASS
+    val glass = LocalUiStyle.current.usesGlassMaterials
+    val comma = LocalUiStyle.current == UiStyle.COMMA_GLASS
+    val commaBase = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f)
+    val commaFocused = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f).compositeOver(commaBase)
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -147,8 +152,12 @@ fun GlassOutlinedTextField(
         textStyle = textStyle,
         label = label,
         placeholder = placeholder,
-        leadingIcon = leadingIcon,
-        trailingIcon = trailingIcon,
+        leadingIcon = if (comma && leadingIcon != null) {
+            { CompositionLocalProvider(LocalGlassInputIcon provides true) { leadingIcon() } }
+        } else leadingIcon,
+        trailingIcon = if (comma && trailingIcon != null) {
+            { CompositionLocalProvider(LocalGlassInputIcon provides true) { trailingIcon() } }
+        } else trailingIcon,
         prefix = prefix,
         suffix = suffix,
         supportingText = supportingText,
@@ -161,7 +170,15 @@ fun GlassOutlinedTextField(
         minLines = minLines,
         interactionSource = interactionSource,
         shape = shape,
-        colors = if (glass) glassInputColors(colors) else colors,
+        colors = when {
+            comma -> colors.copy(
+                focusedContainerColor = commaFocused,
+                unfocusedContainerColor = commaBase,
+                errorContainerColor = commaBase,
+            )
+            glass -> glassInputColors(colors)
+            else -> colors
+        },
     )
 }
 
@@ -174,7 +191,7 @@ fun GlassDatePicker(
     colors: DatePickerColors = DatePickerDefaults.colors(),
     showModeToggle: Boolean = true,
 ) {
-    val glass = LocalUiStyle.current == UiStyle.LIQUID_GLASS
+    val glass = LocalUiStyle.current.usesGlassMaterials
     val decoration = if (glass) {
         val glint = rememberPickerSelectionGlint(state) { state.selectedDateMillis }
         modifier.pickerSelectionGlint(MaterialTheme.shapes.large, glint)
@@ -222,7 +239,7 @@ fun GlassTimePicker(
     colors: TimePickerColors = TimePickerDefaults.colors(),
     layoutType: TimePickerLayoutType = TimePickerDefaults.layoutType(),
 ) {
-    val glass = LocalUiStyle.current == UiStyle.LIQUID_GLASS
+    val glass = LocalUiStyle.current.usesGlassMaterials
     val decoration = if (glass) {
         val glint = rememberPickerSelectionGlint(state) { state.hour * 60 + state.minute }
         modifier.pickerSelectionGlint(MaterialTheme.shapes.large, glint)
