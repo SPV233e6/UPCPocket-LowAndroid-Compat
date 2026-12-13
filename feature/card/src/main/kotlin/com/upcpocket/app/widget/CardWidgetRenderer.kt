@@ -42,10 +42,10 @@ class CardWidgetRenderer(private val context: Context) {
                 it.sameOwnerAs(binding)
         }
 
-        val primary = context.getColor(appearance.textColorResource(DesignSystemR.color.widget_primary))
-        val secondary = context.getColor(appearance.textColorResource(DesignSystemR.color.widget_secondary))
-        views.setTextColor(R.id.widget_card_balance, primary)
-        views.setTextColor(R.id.widget_card_transition, secondary)
+        val primary = appearance.textColorResource(DesignSystemR.color.widget_primary)
+        val secondary = appearance.textColorResource(DesignSystemR.color.widget_secondary)
+        WidgetRenderSupport.setTextColor(context, views, R.id.widget_card_balance, primary)
+        WidgetRenderSupport.setTextColor(context, views, R.id.widget_card_transition, secondary)
         views.setViewVisibility(R.id.widget_card_transition, View.GONE)
 
         if (binding == null || ownedSnapshot == null) {
@@ -111,7 +111,7 @@ class CardWidgetRenderer(private val context: Context) {
             TypedValue.COMPLEX_UNIT_SP,
             unitTextSize(numberSize),
         )
-        views.setTextColor(R.id.widget_card_unit, secondary)
+        WidgetRenderSupport.setTextColor(context, views, R.id.widget_card_unit, secondary)
         views.setViewVisibility(R.id.widget_card_unit, View.VISIBLE)
         views.setTextViewText(
             R.id.widget_card_transition,

@@ -58,6 +58,13 @@ private data class ProgressCandidate(
     val inScope: Boolean, val reliable: Boolean,
 )
 
+private fun CurriculumMajor.hasLegacyCreditSummary(): Boolean =
+    additiveModules.all { it.name == "必修课程" || it.name == "选修课程" }
+
+internal fun CurriculumMajor.usesOfficial2023PlanWideElectives(detail: CurriculumMajorDetail): Boolean =
+    sourceId == "2023_official" && detail.sourceId == sourceId && hasLegacyCreditSummary() &&
+        additiveModules.any { it.name == "选修课程" }
+
 internal fun calculateCurriculumProgress(
     major: CurriculumMajor,
     detail: CurriculumMajorDetail,
@@ -68,6 +75,14 @@ internal fun calculateCurriculumProgress(
 ): CurriculumCreditProgress {
     val modules = major.additiveModules.filter { moduleKey(it.name) != null }
     val combined = modules.any { moduleKey(it.name) == "under_required" || moduleKey(it.name) == "under_elective" }
+    // Legacy summaries give only plan-wide required/elective amounts. A mismatch
+    // with the stated total cannot identify which of those amounts is wrong.
+    val legacySummary = major.hasLegacyCreditSummary()
+    val official2023PlanTotal = major.usesOfficial2023PlanWideElectives(detail)
+    val statedTotal = CurriculumCreditFormat.parseProgressCredit(major.graduationMinCredits)
+    val moduleTotal = CurriculumCreditFormat.additiveSumOrNull(major)
+    val legacyTotalConflict = legacySummary && statedTotal != null && moduleTotal != null &&
+        moduleTotal.compareTo(statedTotal) != 0
     val allowedCategories = if (combined) {
         setOf(
             "general_required", "general_elective", "foundation", "major_required",
@@ -109,15 +124,21 @@ internal fun calculateCurriculumProgress(
                 }.map { it.code }.toSet()
             } else emptySet()
             val structured = course.directionCodes.toSet()
+            val category = groupCategory(group, course)
+            // The 2023 plan-wide elective total counts courses from more than one
+            // direction. The plan's direction-specific minima are separate rules.
+            val countsAcrossDirections = official2023PlanTotal && category == "under_elective"
             val validDirection = when {
                 noteHasDirection && noteCodes.size != 1 -> false
                 noteHasDirection && structured.isNotEmpty() && structured != noteCodes -> false
-                noteHasDirection -> directionCode != null && directionCode in noteCodes
+                noteHasDirection -> countsAcrossDirections || (directionCode != null && directionCode in noteCodes)
+                structured.isNotEmpty() && countsAcrossDirections ->
+                    structured.all { code -> detail.directions.any { it.code == code } }
                 structured.isNotEmpty() -> directionCode != null && directionCode in structured
                 else -> true
             }
             ProgressCandidate(code, progressKey(name), if (code.isNotEmpty()) "c:$code" else "o:${course.offeringId}",
-                groupCategory(group, course), group.scope == "major" && course.stage !in setOf("M", "D") && validDirection,
+                category, group.scope == "major" && course.stage !in setOf("M", "D") && validDirection,
                 !course.needsReview)
         }
     }
@@ -201,22 +222,23 @@ internal fun calculateCurriculumProgress(
         earned[category] = (earned[category] ?: BigDecimal.ZERO) + credit
     }
     val lines = modules.groupBy { moduleKey(it.name)!! }.map { (key, group) ->
-        val values = group.map { CurriculumCreditFormat.parseDecimalOrNull(it.minCredits) }
+        val values = group.map { CurriculumCreditFormat.parseProgressCredit(it.minCredits) }
         val conflicted = detail.conflicts.any { conflict ->
             moduleKey(conflict.moduleName) == key || group.any { it.name == conflict.moduleName }
         }
         val groupConflict = detail.courseGroups.any { courseGroup ->
             courseGroup.scope == "major" && group.any { module ->
-                val summary = CurriculumCreditFormat.parseDecimalOrNull(module.minCredits)
-                val groupValue = CurriculumCreditFormat.parseDecimalOrNull(courseGroup.minCredits)
+                val summary = CurriculumCreditFormat.parseProgressCredit(module.minCredits)
+                val groupValue = CurriculumCreditFormat.parseProgressCredit(courseGroup.minCredits)
                 val ruleValue = progressTotalRule.find(progressKey(courseGroup.selectionRule))
-                    ?.groupValues?.get(1)?.let(CurriculumCreditFormat::parseDecimalOrNull)
+                    ?.groupValues?.get(1)?.let(CurriculumCreditFormat::parseProgressCredit)
                 progressKey(module.name) == progressKey(courseGroup.title) && summary != null &&
                     listOfNotNull(groupValue, ruleValue).any { it.compareTo(summary) != 0 }
             }
         }
         val required = values.firstOrNull()?.takeIf { value ->
-            !conflicted && !groupConflict && value >= BigDecimal.ZERO && values.all { it != null && it.compareTo(value) == 0 }
+            !legacyTotalConflict && !conflicted && !groupConflict && value >= BigDecimal.ZERO &&
+                values.all { it != null && it.compareTo(value) == 0 }
         }
         val completed = earned[key] ?: BigDecimal.ZERO
         CurriculumCreditProgressLine(group.first().name, completed, required,

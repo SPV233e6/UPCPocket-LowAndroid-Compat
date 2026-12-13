@@ -136,6 +136,8 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.upcpocket.app.account.SchoolAccountScreen
+import com.upcpocket.app.campusassistant.CampusAssistantConfigSection
+import com.upcpocket.app.campusassistant.CampusAssistantPlugin
 import com.upcpocket.app.account.api.blocksPersonalSessions
 import com.upcpocket.app.account.api.SchoolAccountState
 import com.upcpocket.app.card.CARD_BALANCE_ROUTE
@@ -846,8 +848,8 @@ fun AppNav(
                 retainScene = foreground && !accountState.blocksPersonalSessions &&
                     if (onMain) destinations.getOrNull(pagerState.settledPage)?.route == AppRoutes.SERVICES
                     else currentRoute in setOf(
-                        AppRoutes.APPEARANCE, AppRoutes.OFFICIAL_WEB, AppRoutes.LEARNING_PLATFORMS,
-                        AppRoutes.ABOUT, "classroom.free", "floorplan.home", "directory.home", "curriculum.home",
+                        AppRoutes.APPEARANCE, AppRoutes.OFFICIAL_WEB, AppRoutes.CALENDAR, AppRoutes.LEARNING_PLATFORMS,
+                        AppRoutes.ABOUT, "classroom.free", "floorplan.home", "directory.home", "curriculum.home", "curriculum.target",
                     ),
                 enabled = reducedMotion,
                 securityKey = accountState to foreground,
@@ -887,6 +889,7 @@ fun AppNav(
                             onOpenOfficialWeb = {
                                 navController.navigate(AppRoutes.OFFICIAL_WEB)
                             },
+                            onOpenCalendar = { navController.navigate(AppRoutes.CALENDAR) },
                             pinnedServiceIds = prefs.pinnedServiceIds,
                             onOpenServices = { switchTab(AppRoutes.SERVICES) },
                             onOpenLearningPlatforms = {
@@ -1038,6 +1041,7 @@ fun AppNav(
                                             onOpenOfficialWeb = {
                                                 navController.navigate(AppRoutes.OFFICIAL_WEB)
                                             },
+                                            onOpenCalendar = { navController.navigate(AppRoutes.CALENDAR) },
                                             onOpenLearningPlatforms = {
                                                 navController.navigate(AppRoutes.LEARNING_PLATFORMS) {
                                                     launchSingleTop = true
@@ -1173,6 +1177,9 @@ fun AppNav(
                         accounts = AppGraph.account,
                         onBack = { navController.popBackStack() },
                         legacyStudentIdHint = legacyCardStudentId.takeIf { it.isNotBlank() },
+                        additionalSections = if (AppGraph.isPluginActive(CampusAssistantPlugin.DESCRIPTOR.id)) {
+                            { CampusAssistantConfigSection(AppGraph.campusAssistantConfigStore) }
+                        } else null,
                     )
 
                     }
@@ -1237,6 +1244,11 @@ fun AppNav(
                     SecondaryNavScene(entry.id, backStackEntry === entry) {
                     WidgetSettingsScreen(onBack = { navController.popBackStack() })
 
+                    }
+                }
+                composable(AppRoutes.CALENDAR) { entry ->
+                    SecondaryNavScene(entry.id, backStackEntry === entry) {
+                        com.upcpocket.app.ui.calendar.CalendarScreen(onBack = { navController.popBackStack() })
                     }
                 }
                 composable(AppRoutes.OFFICIAL_WEB) { entry ->

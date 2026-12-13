@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -32,6 +34,11 @@ import kotlinx.coroutines.withContext
 interface PowerHomeReader {
     val snapshot: Flow<PowerSnapshot?>
     suspend fun cachedRead(): PowerSnapshotCacheRead
+    /** Refresh only an already observed target; caller enforces foreground and edition policy. */
+    suspend fun refreshHomeIfCurrent(snapshot: PowerSnapshot) = Unit
+    val homeTargetChanges: Flow<Unit> get() = flowOf(Unit)
+    suspend fun isHomeTargetCurrent(snapshot: PowerSnapshot): Boolean = true
+    suspend fun hasHomeTarget(): Boolean = false
 }
 
 /** 宿主组件刷新与读取使用的窄能力接口。 */
@@ -58,11 +65,14 @@ class PowerService(
     private val repository: PowerReadingRepository by lazy(repositoryProvider)
     private val metersStore: TangdaowanMeterStore by lazy(tangdaowanMetersProvider)
     private val metersLock = Mutex()
+    private val guzhenkouTargetLock = Mutex()
+    private val guzhenkouTargetGeneration = AtomicLong(0)
     private val metersGeneration = TangdaowanMeterKind.entries.associateWith { AtomicLong() }
     private val pendingReads = mutableSetOf<PendingTangdaowanRead>()
     private val mutableTangdaowanMeters = MutableStateFlow(TangdaowanMeterState())
 
     override val snapshot: Flow<PowerSnapshot?> get() = repository.snapshot
+    override val homeTargetChanges: Flow<Unit> = combine(mutableTangdaowanMeters, guzhenkouInput.input) { _, _ -> Unit }
     val guzhenkouSavedInput: Flow<GuzhenkouPowerInput> = guzhenkouInput.input
     val tangdaowanMeters: StateFlow<TangdaowanMeterState> = mutableTangdaowanMeters.asStateFlow()
 
@@ -132,16 +142,59 @@ class PowerService(
     /** 组件刷新只针对最后一次成功快照的楼号/房间（自动按校区调用对应接口）。 */
     override suspend fun refreshCurrent(): PowerSnapshot? {
         val target = repository.cached() ?: return null
-        if (target.campus == PowerCampus.GUZHENKOU) return repository.refreshCurrent(target)
+        return refreshTarget(target)
+    }
+
+    override suspend fun refreshHomeIfCurrent(snapshot: PowerSnapshot) {
+        if (repository.cached() != snapshot || !isHomeTargetCurrent(snapshot)) return
+        val result = refreshTarget(snapshot, requireCurrentInput = true)
+        if (result != null) onSnapshotChanged()
+    }
+
+    override suspend fun isHomeTargetCurrent(snapshot: PowerSnapshot): Boolean {
+        if (snapshot.campus == PowerCampus.GUZHENKOU) {
+            val target = guzhenkouInput.input.first()
+            return target.roomId.isNotBlank() && snapshot.matchesGuzhenkou(target.roomId)
+        }
+        val target = loadTangdaowanMeters().inputFor(meterKindOf(snapshot.building))
+        return target.building.isNotBlank() && target.room.isNotBlank() && snapshot.matches(target.building, target.room)
+    }
+
+    override suspend fun hasHomeTarget(): Boolean {
+        val meters = loadTangdaowanMeters()
+        val gzk = guzhenkouInput.input.first()
+        return listOf(meters.roomInput, meters.acInput).any { it.building.isNotBlank() && it.room.isNotBlank() } ||
+            gzk.roomId.isNotBlank()
+    }
+
+    private suspend fun refreshTarget(
+        target: PowerSnapshot,
+        fetchTangdaowan: (suspend (String, String) -> ElectricityResult)? = null,
+        fetchGuzhenkou: (suspend (String) -> List<GuzhenkouElectricityProtocol.ElectricReading>)? = null,
+        requireCurrentInput: Boolean = false,
+    ): PowerSnapshot? {
+        if (target.campus == PowerCampus.GUZHENKOU) {
+            val expectedGeneration = if (requireCurrentInput) guzhenkouTargetLock.withLock {
+                if (!target.matchesGuzhenkou(guzhenkouInput.input.first().roomId)) return null
+                guzhenkouTargetGeneration.get()
+            } else null
+            return repository.refreshCurrent(target,
+                acceptGuzhenkou = { expectedGeneration == null || guzhenkouTargetGeneration.get() == expectedGeneration },
+                fetchGuzhenkouOverride = fetchGuzhenkou)
+        }
         // 首次刷新先迁移旧快照，保留升级前的第一条历史。
         try {
             loadTangdaowanMeters()
         } catch (_: IOException) {
             // 双表文件不可写时仍可刷新首页和组件共用快照。
         }
-        val read = metersLock.withLock { beginReadLocked(target.building, target.room) }
+        val read = metersLock.withLock {
+            val configured = mutableTangdaowanMeters.value.inputFor(meterKindOf(target.building))
+            if (requireCurrentInput && !target.matches(configured.building, configured.room)) null
+            else beginReadLocked(target.building, target.room)
+        } ?: return null
         try {
-            return repository.refreshCurrent(target, acceptTangdaowan = { isCurrent(read) }) { committed ->
+            return repository.refreshCurrent(target, acceptTangdaowan = { isCurrent(read) }, fetchTangdaowanOverride = fetchTangdaowan) { committed ->
                 try {
                     recordTangdaowanSnapshot(committed, read)
                 } catch (_: IOException) {
@@ -151,6 +204,19 @@ class PowerService(
         } finally {
             finishRead(read)
         }
+    }
+
+    /** Refresh exactly the observed target; repository generation checks reject a concurrent selection change. */
+    internal suspend fun refreshExpected(
+        expected: PowerSnapshot,
+        fetchTangdaowan: suspend (String, String) -> ElectricityResult,
+        fetchGuzhenkou: suspend (String) -> List<GuzhenkouElectricityProtocol.ElectricReading>,
+    ): PowerSnapshot? {
+        val current = repository.cached() ?: return null
+        if (current != expected) throw com.upcpocket.app.platform.RefreshInvalidatedException()
+        val result = refreshTarget(expected, fetchTangdaowan, fetchGuzhenkou)
+        if (result != null) onSnapshotChanged()
+        return result
     }
 
     suspend fun clearTangdaowanHistory(building: String, room: String) = metersLock.withLock {
@@ -204,7 +270,10 @@ class PowerService(
         withContext(Dispatchers.IO) { saveInputLocked(kind, building, room) }
     }
 
-    suspend fun saveGuzhenkouInput(value: GuzhenkouPowerInput) = guzhenkouInput.save(value)
+    suspend fun saveGuzhenkouInput(value: GuzhenkouPowerInput) = guzhenkouTargetLock.withLock {
+        guzhenkouTargetGeneration.incrementAndGet()
+        guzhenkouInput.save(value)
+    }
 
     private suspend fun loadMetersLocked(): TangdaowanMeterState {
         val current = mutableTangdaowanMeters.value
@@ -239,7 +308,12 @@ class PowerService(
         if (building.isNotBlank() && meterKindOf(building) != kind) {
             throw ElectricityException("请选择${kind.label}对应的楼号")
         }
-        publishMetersLocked(loadMetersLocked().withInput(kind, building, room))
+        val current = loadMetersLocked()
+        val previous = current.inputFor(kind)
+        publishMetersLocked(current.withInput(kind, building, room))
+        if (previous.building != building.trim() || previous.room != room.trim()) {
+            metersGeneration.getValue(kind).incrementAndGet()
+        }
     }
 
     private fun publishMetersLocked(updated: TangdaowanMeterState) {

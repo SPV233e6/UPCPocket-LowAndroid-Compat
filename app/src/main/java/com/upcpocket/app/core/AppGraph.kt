@@ -12,9 +12,14 @@ import com.upcpocket.app.account.api.AccountInvalidationFailure
 import com.upcpocket.app.account.api.AccountInvalidationRequest
 import com.upcpocket.app.account.api.AccountInvalidationResult
 import com.upcpocket.app.account.api.SchoolAccountInvalidator
+import com.upcpocket.app.account.api.blocksPersonalSessions
 import com.upcpocket.app.campusmap.CampusMapCapabilities
 import com.upcpocket.app.campusmap.CampusMapPlugin
 import com.upcpocket.app.campusmap.CampusId
+import com.upcpocket.app.campusassistant.CampusAssistantConfigStore
+import com.upcpocket.app.campusassistant.CampusAssistantPlugin
+import com.upcpocket.app.campusassistant.AssistantIdentity
+import com.upcpocket.app.campusassistant.ConversationStore
 import com.upcpocket.app.card.CardHostAccess
 import com.upcpocket.app.data.cardrecharge.CardRechargeService
 import com.upcpocket.app.data.chaoxing.ChaoxingWebCookies
@@ -60,6 +65,9 @@ import com.upcpocket.app.plugin.runtime.PluginDiagnostic
 import com.upcpocket.app.plugin.runtime.PluginRuntime
 import com.upcpocket.app.plugin.ui.PluginUiSnapshot
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
 import com.upcpocket.app.power.PowerCapabilities
 import com.upcpocket.app.power.PowerHostAccess
 import com.upcpocket.app.power.PowerPlugin
@@ -152,6 +160,12 @@ object AppGraph {
 
     val uiPrefsStore: UiPrefsStore by lazy { UiPrefsStore(appContext) }
 
+    val campusAssistantConfigStore: CampusAssistantConfigStore by lazy { CampusAssistantConfigStore(appContext) }
+
+    private val campusAssistantAssembly: CampusAssistantAssembly by lazy {
+        CampusAssistantAssembly(appContext, account) { activePlugins }
+    }
+
     val customBackgroundStore: com.upcpocket.app.data.prefs.CustomBackgroundStore by lazy {
         com.upcpocket.app.data.prefs.CustomBackgroundStore(appContext)
     }
@@ -194,13 +208,24 @@ object AppGraph {
         )
     }
 
-    private suspend fun invalidateSchoolAccountData(
+    private val assistantIdentity: StateFlow<AssistantIdentity> by lazy {
+        fun current() = AssistantIdentity(account.accountReference.value?.accountId?.value,
+            account.state.value.generation.value, account.state.value.blocksPersonalSessions)
+        combine(account.state, account.accountReference) { state, reference ->
+            AssistantIdentity(reference?.accountId?.value, state.generation.value, state.blocksPersonalSessions)
+        }.stateIn(updateScope, SharingStarted.Eagerly, current())
+    }
+
+    internal suspend fun invalidateSchoolAccountData(
         request: AccountInvalidationRequest,
     ): AccountInvalidationResult {
         // 诊断事件不含 PII，但账号前后操作不应串联；先递增清理代次，
         // 旧队列在写入前被丢弃。清理失败不能阻塞退出。
         runCatching { diagnostics.clearForAccountChange() }
         var failure: AccountInvalidationFailure? = null
+        if (runCatching { ConversationStore.clearPersonal(appContext) }.isFailure) {
+            failure = AccountInvalidationFailure.PERSONAL_DATA_CLEAR_FAILED
+        }
         val recharge = activePlugins.capability(CardCapabilities.recharge)
         val rechargeCleared = if (recharge != null) recharge.invalidateForAccountChange(request.scope)
             else request.scope != AccountDataScope.PERSONAL_DATA || CardRechargeService.clearStoredData(appContext.noBackupFilesDir)
@@ -534,6 +559,7 @@ object AppGraph {
         GradesPlugin(appContext, account, UpcGradesAuthenticator(account), creditProgress = { host ->
             activePlugins.capability(CurriculumCapabilities.progress)?.Summary(
                 onSelectTarget = { host.open(CurriculumPlugin.ROUTE) },
+                onViewTarget = { host.open(CurriculumPlugin.TARGET_ROUTE) },
             )
         }) { context ->
             OfficialWebCatalog.open(context, OfficialWebCatalog.academicScores)
@@ -555,8 +581,9 @@ object AppGraph {
                         val campus = when (target.campus) {
                             DirectoryCampus.TANGDAOWAN -> CampusId.TDW
                             DirectoryCampus.GUZHENKOU -> CampusId.GZK
+                            DirectoryCampus.DONGYING -> null
                         }
-                        requests.offer(campus, target.placeId)
+                        campus?.let { requests.offer(it, target.placeId) }
                         CampusMapPlugin.ROUTE
                     }
                 }
@@ -570,6 +597,7 @@ object AppGraph {
         CurriculumPlugin(appContext, progressLinks = CurriculumProgressLinks(
             target = uiPrefsStore.curriculumTarget,
             saveTarget = { uiPrefsStore.saveCurriculumTarget(it) },
+            clearTarget = { uiPrefsStore.clearCurriculumTarget() },
             grades = { curriculumGradeCache(account, activePlugins.capability(GradesCapabilities.read)) },
             gradesRoute = { activePlugins.capability(GradesCapabilities.read)?.let { GradesPlugin.ROUTE } },
         ))
@@ -598,6 +626,19 @@ object AppGraph {
             runtime.register(ServicePortalPlugin.DESCRIPTOR) { createServicePortalPlugin() }
             runtime.register(CampusMapPlugin.DESCRIPTOR) { createCampusMapPlugin() }
             runtime.register(DirectoryPlugin.DESCRIPTOR) { createDirectoryPlugin() }
+            runtime.register(CampusAssistantPlugin.DESCRIPTOR) {
+                val assembly = campusAssistantAssembly
+                CampusAssistantPlugin(campusAssistantConfigStore, assembly.registry, assembly.scheduler, assistantIdentity,
+                    assembly::confirmMeter, assembly.meterDirectory, assembly::clearMeter,
+                    onResetMeter = assembly::resetMeter,
+                    libraryDirectory = assembly.libraryDirectory,
+                    isIdentityCurrent = { expected ->
+                        val state = account.state.value
+                        !state.blocksPersonalSessions && !expected.blocked &&
+                            state.generation.value == expected.generation &&
+                            account.accountReference.value?.accountId?.value == expected.accountId
+                    })
+            }
             runtime.register(FloorPlanPlugin.DESCRIPTOR) { createFloorPlanPlugin() }
             runtime.register(CurriculumPlugin.DESCRIPTOR) { createCurriculumPlugin() }
             runtime.register(WeizhenPlugin.DESCRIPTOR) { WeizhenPlugin(appContext, account) }

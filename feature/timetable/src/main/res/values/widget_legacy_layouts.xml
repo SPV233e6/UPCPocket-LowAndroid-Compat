@@ -1,0 +1,5 @@
+<resources>
+    <item type="layout" name="widget_timetable_today_v222">@layout/widget_timetable_today</item>
+    <item type="layout" name="widget_timetable_today_tomorrow_v222">@layout/widget_timetable_today_tomorrow</item>
+    <item type="layout" name="widget_timetable_week_v222">@layout/widget_timetable_week</item>
+</resources>

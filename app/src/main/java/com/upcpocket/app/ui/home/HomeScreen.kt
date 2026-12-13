@@ -97,7 +97,7 @@ private fun homeModuleKey(module: HomeModuleId): Any = module.name
 private fun homeModuleLabel(module: HomeModuleId): String = module.label
 private fun homeModuleTestTag(module: HomeModuleId): String = "home_module_${module.name.lowercase()}"
 private fun isHomeModuleGrouped(module: HomeModuleId): Boolean = when (module) {
-    HomeModuleId.TIMETABLE, HomeModuleId.TODO -> false
+    HomeModuleId.TIMETABLE, HomeModuleId.TODO, HomeModuleId.TEACHING_WEEK -> false
     HomeModuleId.SERVICES, HomeModuleId.CARD -> true
 }
 
@@ -150,6 +150,7 @@ internal fun HomeScreen(
     onOpenRoute: (PluginRouteId) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenOfficialWeb: () -> Unit,
+    onOpenCalendar: () -> Unit = {},
     pinnedServiceIds: Set<String> = UiPrefs.DEFAULT_PINNED_SERVICES,
     onOpenServices: (() -> Unit)? = null,
     onOpenLearningPlatforms: () -> Unit = {},
@@ -234,6 +235,7 @@ internal fun HomeScreen(
         onOpenRoute,
         onOpenServices,
         onOpenOfficialWeb,
+        onOpenCalendar,
         onOpenLearningPlatforms,
         context,
         powerHandoff,
@@ -262,7 +264,7 @@ internal fun HomeScreen(
                         stableKey = "official:${link.serviceId}",
                         title = officialWebQuickActionTitle(link.title, pinnedEntryTitles),
                         icon = link.icon,
-                        onClick = { OfficialWebCatalog.open(context, link, powerHandoff::open) },
+                        onClick = { if (link.serviceId == OfficialWebCatalog.CALENDAR_SERVICE_ID) onNavigateFrom("home:official:calendar", onOpenCalendar) else OfficialWebCatalog.open(context, link, powerHandoff::open) },
                     ),
                 )
             }
@@ -317,6 +319,7 @@ internal fun HomeScreen(
                 HomeModuleId.TODO -> todoSections.isNotEmpty()
                 HomeModuleId.SERVICES -> actions.isNotEmpty()
                 HomeModuleId.CARD -> hasVisibleOverviewCapability || cardSections.isNotEmpty()
+                HomeModuleId.TEACHING_WEEK -> true
             }
         }
     }
@@ -429,6 +432,13 @@ internal fun HomeScreen(
                                         }
                                     }
                                 }
+                                HomeModuleId.TEACHING_WEEK -> HomeTeachingWeekCard(
+                                    today = today,
+                                    onOpenCalendar = { onNavigateFrom("home:teaching-week", onOpenCalendar) },
+                                    modifier = if (returnFocus != null) {
+                                        Modifier.campusBackFocus(returnFocus, "home:teaching-week", pageActive)
+                                    } else Modifier,
+                                )
                                 HomeModuleId.CARD -> {
                                     if (hasVisibleOverviewCapability) {
                                         HomeCampusOverview(
@@ -462,7 +472,7 @@ internal fun HomeScreen(
                             visibleModules.filter { it == HomeModuleId.TIMETABLE || it == HomeModuleId.TODO }
                         }
                         val secondaryModules = remember(visibleModules) {
-                            visibleModules.filter { it == HomeModuleId.CARD || it == HomeModuleId.SERVICES }
+                            visibleModules.filterNot { it == HomeModuleId.TIMETABLE || it == HomeModuleId.TODO }
                         }
                         val useDashboardTwoPane = adaptive.useTwoPaneLayout &&
                             !reorderEnabled &&

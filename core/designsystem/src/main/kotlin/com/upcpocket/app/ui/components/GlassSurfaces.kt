@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
@@ -76,7 +77,11 @@ fun GlassEnvironment(
     val lodyWallpaper = rememberLodyWallpaper(active = lodyGlass && hasCustomBackground)
 
     val backdrop = source?.backdrop
+    // On pre-blur Android versions a bright photo can wash out unboxed headings.
+    // Keep the saved preference and preview intact. Tint only the page backdrop.
     val clampedOpacity = sanitizeCustomBackgroundOpacity(backgroundOpacity)
+    val scrim = MaterialTheme.colorScheme.background
+    val needsContrast = Build.VERSION.SDK_INT <= Build.VERSION_CODES.R
     Box(Modifier.fillMaxSize()) {
         // Keep this slot mounted across appearance changes so navigation and page state survive.
         Box(
@@ -95,6 +100,10 @@ fun GlassEnvironment(
                         .fillMaxSize()
                         .graphicsLayer { alpha = clampedOpacity },
                 )
+                if (needsContrast) {
+                    val protection = if (scrim.luminance() < 0.5f) 0.50f else 0.36f
+                    Box(Modifier.matchParentSize().background(scrim.copy(alpha = protection)))
+                }
             }
         }
         CompositionLocalProvider(

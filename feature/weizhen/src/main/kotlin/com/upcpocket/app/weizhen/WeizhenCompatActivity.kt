@@ -60,7 +60,7 @@ class WeizhenCompatActivity : ComponentActivity() {
                         Bundle().apply { putString("rows", WeizhenCompatWire.encode(rows)) })
                     withTimeoutOrNull(15_000) { pending.await() } == true
                 } finally { saved = null }
-            }, { /* The process-wide suffix was set before WebView initialization. */ }, { alive },
+            }, { configureWeizhenWorkers(android.webkit.ServiceWorkerController.getInstance()) }, { alive },
                 { message, _ -> closeWithMessage(message) })
             sync = session
             val appearance = intent.getBundleExtra("appearance") ?: Bundle()

@@ -86,6 +86,7 @@ data class TimetableWidgetLayout(
     val showSidePanel: Boolean = false,
     val maxSideCourses: Int = 2,
     val tight: Boolean = false,
+    val heightDp: Int = 180,
 ) {
     companion object {
         /**
@@ -118,6 +119,7 @@ data class TimetableWidgetLayout(
                 showSidePanel = showSidePanel,
                 maxSideCourses = maxSideCourses,
                 tight = tight,
+                heightDp = height,
             )
         }
     }

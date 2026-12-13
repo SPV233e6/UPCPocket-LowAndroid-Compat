@@ -456,7 +456,9 @@ fun TodoScreen(store: TodoStore) {
             if (supportsOrdering && ordering != null) {
                 item(key = "sort_modes", contentType = "sort_modes") {
                     com.upcpocket.app.ui.components.CampusSegmentedTabs(
-                        tabs = TODO_SORT_MODE_LABELS,
+                        tabs = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp <
+                            300 * androidx.compose.ui.platform.LocalDensity.current.fontScale
+                        ) listOf("日期", "重要", "手动") else TODO_SORT_MODE_LABELS,
                         selectedIndex = ordering.mode.ordinal,
                         onSelect = { index -> selectSortMode(TodoSortMode.entries[index]) },
                         modifier = Modifier

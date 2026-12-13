@@ -32,9 +32,23 @@ class UpcPocketApp : Application() {
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    private var widgetNightMode = 0
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Legacy RemoteViews carry resolved text colors, so changing night mode needs a fresh render.
+        if (android.os.Build.VERSION.SDK_INT >= 31 || com.upcpocket.app.weizhen.WeizhenCompatProcess.isWorker()) return
+        val mode = newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        if (widgetNightMode != mode) {
+            widgetNightMode = mode
+            WidgetUpdates.requestAppearanceRedraw(this)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         if (com.upcpocket.app.weizhen.WeizhenCompatProcess.isWorker()) return
+        widgetNightMode = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
         AppGraph.init(this)
         // 诊断 sink 在所有 feature 之前安装；release 也启用，不依赖 BuildConfig.DEBUG。
         AppGraph.installDiagnostics()

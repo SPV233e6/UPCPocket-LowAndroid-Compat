@@ -4,6 +4,7 @@
 
 | 版本 | 兼容版 | 开发与验收资料 |
 | --- | --- | --- |
+| 2.2.2 | 2.2.2-api28 / 80 | [兼容方案](releases/2.2.2/COMPAT.md) · [本地实现及占位](releases/2.2.2/OVERLAY.md) · [验收记录](releases/2.2.2/TESTING.md) |
 | 2.2.1 | 2.2.1-api28 / 67；发布状态以 Releases 为准 | [兼容方案与改动](releases/2.2.1/COMPAT.md) · [逐文件清单](releases/2.2.1/CHANGES.md) · [验收记录](releases/2.2.1/TESTING.md) · [证据](releases/2.2.1/evidence/) |
 | 2.2.0 | 2.2.0-api28 / 56；附件发布状态以 Releases 为准 | [兼容方案与初轮验收](releases/2.2.0/COMPAT.md) · [校园网追加验收](releases/2.2.0/CAMPUS.md) · [最终人工验收](releases/2.2.0/MANUAL.md) · [证据与检查脚本](releases/2.2.0/evidence/) |
 

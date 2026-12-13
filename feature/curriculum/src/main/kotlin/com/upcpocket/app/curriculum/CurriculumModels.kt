@@ -22,8 +22,9 @@ internal data class CurriculumSource(
     val sourceId: String,
     val cohort: String,
     val title: String,
-    val officialUrl: String,
+    val officialUrl: String? = null,
     val sourcePageUrl: String? = null,
+    val sourceEdition: String? = null,
     val pdfSha256: String,
     val pageCount: Int,
     val checkedOn: String,
@@ -229,7 +230,7 @@ internal data class GeneralElectiveCatalog(
     val cohort: String,
     val sourceId: String,
     val sourceTitle: String,
-    val officialUrl: String,
+    val officialUrl: String? = null,
     val checkedOn: String,
     val snapshotNotice: String,
     val modules: List<GeneralElectiveModule> = emptyList(),
@@ -291,6 +292,12 @@ internal data class CurriculumCourseFilter(
 }
 
 internal object CurriculumCreditFormat {
+    /** Progress thresholds accept only bounded unsigned ordinary decimal text. */
+    fun parseProgressCredit(raw: String?): BigDecimal? {
+        val text = raw?.trim() ?: return null
+        if (text.length > 32 || !text.matches(Regex("[0-9]+(?:\\.[0-9]+)?"))) return null
+        return text.toBigDecimalOrNull()
+    }
     fun parseDecimalOrNull(raw: String?): BigDecimal? {
         val trimmed = raw?.trim().orEmpty()
         if (trimmed.isEmpty()) return null
@@ -348,9 +355,10 @@ internal fun isAllowedUpcHttpsUrl(url: String?): Boolean {
 }
 
 internal fun buildOfficialPdfPageUrl(source: CurriculumSource, pdfPage: Int): String? {
-    if (!isAllowedUpcHttpsUrl(source.officialUrl)) return null
+    val officialUrl = source.officialUrl ?: return null
+    if (!isAllowedUpcHttpsUrl(officialUrl)) return null
     val boundedPage = pdfPage.coerceIn(1, source.pageCount.coerceAtLeast(1))
-    val base = source.officialUrl.substringBefore("#")
+    val base = officialUrl.substringBefore("#")
     return "$base#page=$boundedPage"
 }
 
@@ -371,7 +379,7 @@ internal object CurriculumSearchEngine {
             val score = when {
                 name == normalized || code == normalized -> 100
                 name.startsWith(normalized) || code.startsWith(normalized) -> 85
-                name.contains(normalized) -> 70
+                name.contains(normalized) || code.contains(normalized) -> 70
                 college.contains(normalized) -> 50
                 type.contains(normalized) -> 30
                 else -> 0

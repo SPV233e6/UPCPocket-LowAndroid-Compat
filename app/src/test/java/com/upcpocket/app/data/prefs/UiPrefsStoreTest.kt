@@ -75,6 +75,13 @@ class UiPrefsStoreTest {
         val next = CurriculumTarget("2026", "college2", "major2")
         store.saveCurriculumTarget(next)
         assertEquals(next, UiPrefsStore(dataStore).curriculumTarget.first())
+        store.saveCurriculumTarget(first)
+        store.clearCurriculumTarget()
+        assertNull(UiPrefsStore(dataStore).curriculumTarget.first())
+        val cleared = dataStore.data.first()
+        listOf("cohort", "college", "major", "direction").forEach { suffix ->
+            assertFalse(cleared.contains(stringPreferencesKey("curriculum_target_$suffix")))
+        }
     }
 
     @Test
@@ -172,7 +179,13 @@ class UiPrefsStoreTest {
             it[stringPreferencesKey("timetable_module_order")] = "UNKNOWN,TIMETABLE"
         }
         assertEquals(
-            listOf(HomeModuleId.CARD, HomeModuleId.SERVICES, HomeModuleId.TIMETABLE, HomeModuleId.TODO),
+            listOf(
+                HomeModuleId.CARD,
+                HomeModuleId.SERVICES,
+                HomeModuleId.TIMETABLE,
+                HomeModuleId.TODO,
+                HomeModuleId.TEACHING_WEEK,
+            ),
             UiPrefsStore(dataStore).flow.first().homeModuleOrder,
         )
         assertEquals(
@@ -184,7 +197,13 @@ class UiPrefsStoreTest {
             UiPrefsStore(dataStore).flow.first().timetableModuleOrder,
         )
 
-        val customHome = listOf(HomeModuleId.TODO, HomeModuleId.CARD, HomeModuleId.TIMETABLE, HomeModuleId.SERVICES)
+        val customHome = listOf(
+            HomeModuleId.TEACHING_WEEK,
+            HomeModuleId.TODO,
+            HomeModuleId.CARD,
+            HomeModuleId.TIMETABLE,
+            HomeModuleId.SERVICES,
+        )
         val customTimetable = listOf(
             TimetableModuleId.TIMETABLE,
             TimetableModuleId.PERSONAL_AGENDA,
@@ -210,6 +229,7 @@ class UiPrefsStoreTest {
             HomeModuleId.TODO,
             HomeModuleId.SERVICES,
             HomeModuleId.TIMETABLE,
+            HomeModuleId.TEACHING_WEEK,
         )
         val customTimetable = listOf(
             TimetableModuleId.TIMETABLE,
@@ -279,7 +299,13 @@ class UiPrefsStoreTest {
             listOf(HomeModuleId.SERVICES, HomeModuleId.TIMETABLE, HomeModuleId.TODO, HomeModuleId.CARD),
         )
         assertEquals(
-            listOf(HomeModuleId.SERVICES, HomeModuleId.CARD, HomeModuleId.TIMETABLE, HomeModuleId.TODO),
+            listOf(
+                HomeModuleId.SERVICES,
+                HomeModuleId.CARD,
+                HomeModuleId.TIMETABLE,
+                HomeModuleId.TODO,
+                HomeModuleId.TEACHING_WEEK,
+            ),
             store.flow.first().homeModuleOrder,
         )
 
@@ -290,7 +316,13 @@ class UiPrefsStoreTest {
             listOf(HomeModuleId.TODO, HomeModuleId.SERVICES, HomeModuleId.TIMETABLE),
         )
         assertEquals(
-            listOf(HomeModuleId.SERVICES, HomeModuleId.CARD, HomeModuleId.TODO, HomeModuleId.TIMETABLE),
+            listOf(
+                HomeModuleId.SERVICES,
+                HomeModuleId.CARD,
+                HomeModuleId.TODO,
+                HomeModuleId.TIMETABLE,
+                HomeModuleId.TEACHING_WEEK,
+            ),
             store.flow.first().homeModuleOrder,
         )
     }
@@ -310,7 +342,13 @@ class UiPrefsStoreTest {
             it[stringPreferencesKey("home_module_order")] = "CARD,TODO,SERVICES,TIMETABLE"
         }
         assertEquals(
-            listOf(HomeModuleId.CARD, HomeModuleId.TODO, HomeModuleId.SERVICES, HomeModuleId.TIMETABLE),
+            listOf(
+                HomeModuleId.CARD,
+                HomeModuleId.TODO,
+                HomeModuleId.SERVICES,
+                HomeModuleId.TIMETABLE,
+                HomeModuleId.TEACHING_WEEK,
+            ),
             store.flow.first().homeModuleOrder,
         )
 
@@ -322,7 +360,13 @@ class UiPrefsStoreTest {
         assertFalse(reloaded.homeHeroBannerEnabled)
         assertFalse(reloaded.homeMottoEnabled)
         assertEquals(
-            listOf(HomeModuleId.CARD, HomeModuleId.TODO, HomeModuleId.SERVICES, HomeModuleId.TIMETABLE),
+            listOf(
+                HomeModuleId.CARD,
+                HomeModuleId.TODO,
+                HomeModuleId.SERVICES,
+                HomeModuleId.TIMETABLE,
+                HomeModuleId.TEACHING_WEEK,
+            ),
             reloaded.homeModuleOrder,
         )
     }
@@ -371,6 +415,7 @@ class UiPrefsStoreTest {
         assertNull(initial.date)
         assertEquals(HomeAnniversaryMode.COUNT_DOWN, initial.mode)
         assertFalse(initial.visible)
+        assertEquals(HomeAnniversaryScale.X1, initial.scale)
 
         val date = LocalDate.of(2026, 11, 24)
         dataStore.edit {
@@ -378,12 +423,14 @@ class UiPrefsStoreTest {
             it[longPreferencesKey("home_anniversary_epoch_day")] = date.toEpochDay()
             it[stringPreferencesKey("home_anniversary_mode")] = "SYNTHETIC_MODE"
             it[booleanPreferencesKey("home_anniversary_visible")] = true
+            it[stringPreferencesKey("home_anniversary_scale")] = "SYNTHETIC_SCALE"
         }
         val unknownMode = UiPrefsStore(dataStore).flow.first().homeAnniversary
         assertEquals("校庆", unknownMode.title)
         assertEquals(date, unknownMode.date)
         assertEquals(HomeAnniversaryMode.COUNT_DOWN, unknownMode.mode)
         assertTrue(unknownMode.visible)
+        assertEquals(HomeAnniversaryScale.X1, unknownMode.scale)
 
         // 历史脏数据或损坏的 epoch day 不能阻止首页读取，按“没有可用日期”处理。
         dataStore.edit {
@@ -404,6 +451,7 @@ class UiPrefsStoreTest {
                 date = date,
                 mode = HomeAnniversaryMode.COUNT_UP,
                 visible = true,
+                scale = HomeAnniversaryScale.X1_5,
             ),
         )
 
@@ -412,6 +460,7 @@ class UiPrefsStoreTest {
         assertEquals(date, shown.date)
         assertEquals(HomeAnniversaryMode.COUNT_UP, shown.mode)
         assertTrue(shown.visible)
+        assertEquals(HomeAnniversaryScale.X1_5, shown.scale)
 
         store.saveHomeAnniversary(shown.copy(visible = false))
         val hidden = UiPrefsStore(dataStore).flow.first().homeAnniversary

@@ -23,7 +23,10 @@ pluginManagement {
     }
 }
 
+// compatFull needs the last Core with campus and classroom implementations.
+val legacyCore = gradle.startParameter.taskNames.any { it.contains("compatFull", ignoreCase = true) }
 dependencyResolutionManagement {
+    if (legacyCore) versionCatalogs { create("libs") { version("upcpocket-core", "0.4.0") } }
     val officialReposOnly = providers.gradleProperty("officialReposOnly").orNull == "true"
 
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
@@ -32,7 +35,9 @@ dependencyResolutionManagement {
             forRepository {
                 maven {
                     name = "upcPocketCore"
-                    url = uri("https://raw.githubusercontent.com/dlam12138/UPCPocketCore/5bcf21988f45b569217cf5ccdc7f91efac8228ef/maven")
+                    val revision = if (legacyCore) "5bcf21988f45b569217cf5ccdc7f91efac8228ef"
+                        else "5eaf49d67d4d463144094b24e5321ea8f69c41f9"
+                    url = uri("https://raw.githubusercontent.com/dlam12138/UPCPocketCore/$revision/maven")
                 }
             }
             filter { includeGroup("io.github.dlam12138.upcpocket") }
@@ -54,11 +59,13 @@ include(
     ":core:account-api",
     ":core:account",
     ":core:platform",
+    ":core:mcp-mobile",
     ":core:plugin-api",
     ":core:plugin-runtime",
     ":core:plugin-ui",
     ":core:upc-auth",
     ":feature:card",
+    ":feature:campus-assistant",
     ":feature:power",
     ":feature:classroom",
     ":feature:library",

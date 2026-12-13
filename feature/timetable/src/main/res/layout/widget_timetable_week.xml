@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  本周课表：固定周日至周六七行；每行优先展示星期与日期、节次和课程名。
-  空间不足时在当日行末用独立的“+N”视图标出实际省略数，完整内容点击整卡查看。
-  状态（未同步/冲突/读取失败/非教学周/无账号等）使用独立状态块，绝不伪装成空周。
+  本周课表（4×4 日历网格）：
+  顶部月度与教学周标题栏 + 左右切换周/回本周按钮；
+  7 列日期栏 + 按节次的等高网格，课程以圆角色块展示课程名与地点。
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_timetable_week_root"
@@ -15,47 +15,413 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="12dp">
+        android:paddingStart="5dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="8dp">
 
+        <!-- 顶部导航栏：上一周 / 月份+周次 / 下一周 -->
         <LinearLayout
             android:id="@+id/widget_timetable_week_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="22dp"
+            android:minHeight="32dp"
             android:orientation="horizontal">
 
+            <ImageView
+                android:id="@+id/widget_timetable_week_btn_prev"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:contentDescription="@string/widget_timetable_week_prev"
+                android:padding="6dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_widget_chevron_left" />
+
+            <LinearLayout
+                android:id="@+id/widget_timetable_week_title_box"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:text="@string/widget_timetable_week_title"
+                    android:textColor="@color/widget_primary"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_range"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/widget_timetable_week_preview_range"
+                    android:textColor="@color/widget_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/widget_timetable_week_btn_next"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:contentDescription="@string/widget_timetable_week_next"
+                android:padding="6dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_widget_chevron_right" />
+        </LinearLayout>
+
+        <!-- 7 列星期与日期栏（周日至周六） -->
+        <LinearLayout
+            android:id="@+id/widget_timetable_week_days_header"
+            android:paddingStart="15dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="4dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_col_weekday_0"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="日"
+                    android:textColor="@color/widget_secondary"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_col_date_0"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="16"
+                    android:textColor="@color/widget_primary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_col_weekday_1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="一"
+                    android:textColor="@color/widget_secondary"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_col_date_1"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="17"
+                    android:textColor="@color/widget_primary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_col_weekday_2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="二"
+                    android:textColor="@color/widget_secondary"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_col_date_2"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="18"
+                    android:textColor="@color/widget_primary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_col_weekday_3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="三"
+                    android:textColor="@color/widget_secondary"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_col_date_3"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="19"
+                    android:textColor="@color/widget_primary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_col_weekday_4"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="四"
+                    android:textColor="@color/widget_secondary"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_col_date_4"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginTop="2dp"
+                    android:background="@drawable/widget_timetable_today_circle"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="20"
+                    android:textColor="@color/widget_timetable_today_badge_text"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_col_weekday_5"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="五"
+                    android:textColor="@color/widget_secondary"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_col_date_5"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="21"
+                    android:textColor="@color/widget_primary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_col_weekday_6"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="六"
+                    android:textColor="@color/widget_secondary"
+                    android:textSize="10.5sp" />
+
+                <TextView
+                    android:id="@+id/widget_timetable_week_col_date_6"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="22"
+                    android:textColor="@color/widget_primary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_timetable_week_agenda_row"
+            android:paddingStart="15dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:visibility="gone">
             <TextView
-                android:id="@+id/widget_timetable_week_title"
+                android:id="@+id/widget_timetable_week_agenda_0"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
-                android:text="@string/widget_timetable_week_title"
                 android:textColor="@color/widget_primary"
-                android:textSize="13sp" />
-
+                android:textSize="9sp" />
             <TextView
-                android:id="@+id/widget_timetable_week_range"
-                android:layout_width="wrap_content"
+                android:id="@+id/widget_timetable_week_agenda_1"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="@string/widget_timetable_week_preview_range"
-                android:textColor="@color/widget_secondary"
-                android:textSize="10.5sp" />
+                android:textColor="@color/widget_primary"
+                android:textSize="9sp" />
+            <TextView
+                android:id="@+id/widget_timetable_week_agenda_2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/widget_primary"
+                android:textSize="9sp" />
+            <TextView
+                android:id="@+id/widget_timetable_week_agenda_3"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/widget_primary"
+                android:textSize="9sp" />
+            <TextView
+                android:id="@+id/widget_timetable_week_agenda_4"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/widget_primary"
+                android:textSize="9sp" />
+            <TextView
+                android:id="@+id/widget_timetable_week_agenda_5"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/widget_primary"
+                android:textSize="9sp" />
+            <TextView
+                android:id="@+id/widget_timetable_week_agenda_6"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/widget_primary"
+                android:textSize="9sp" />
         </LinearLayout>
 
-        <LinearLayout
+        <!-- The grid and the seven columns share the exact same vertical bounds. -->
+        <FrameLayout
             android:id="@+id/widget_timetable_week_days"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:orientation="vertical" />
+            android:layout_height="0dp"
+            android:layout_weight="1">
+            <LinearLayout
+                android:id="@+id/week_periods"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingStart="15dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+                <LinearLayout
+                    android:id="@+id/week_column_0"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical" />
+                <LinearLayout
+                    android:id="@+id/week_column_1"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical" />
+                <LinearLayout
+                    android:id="@+id/week_column_2"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical" />
+                <LinearLayout
+                    android:id="@+id/week_column_3"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical" />
+                <LinearLayout
+                    android:id="@+id/week_column_4"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical" />
+                <LinearLayout
+                    android:id="@+id/week_column_5"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical" />
+                <LinearLayout
+                    android:id="@+id/week_column_6"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </FrameLayout>
 
+        <!-- 异常/空周/未同步状态块 -->
         <LinearLayout
             android:id="@+id/widget_timetable_week_state"
             android:layout_width="match_parent"
@@ -69,9 +435,9 @@
                 android:id="@+id/widget_timetable_week_state_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
+                android:gravity="center"
                 android:maxLines="2"
                 android:textColor="@color/widget_primary"
                 android:textSize="14sp" />
@@ -81,25 +447,20 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
-                android:gravity="center"
                 android:ellipsize="end"
+                android:gravity="center"
                 android:maxLines="2"
                 android:textColor="@color/widget_secondary"
                 android:textSize="11sp" />
         </LinearLayout>
 
         <TextView
-            android:id="@+id/widget_timetable_week_spacer"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:importantForAccessibility="no" />
-
-        <TextView
             android:id="@+id/widget_timetable_week_footer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
             android:ellipsize="end"
+            android:gravity="center"
             android:maxLines="1"
             android:textColor="@color/widget_tertiary"
             android:textSize="10sp"

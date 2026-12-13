@@ -1,12 +1,16 @@
 package com.upcpocket.app.weizhen
 
 import android.annotation.SuppressLint
+import android.webkit.ServiceWorkerClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.annotation.MainThread
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebStorageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import java.io.ByteArrayInputStream
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -34,6 +38,7 @@ internal class WeizhenBrowserProfile(noBackupDir: File) {
     fun configure(view: WebView) {
         check(supported())
         WebViewCompat.setProfile(view, PROFILE)
+        configureWeizhenWorkers(WebViewCompat.getProfile(view).serviceWorkerController)
     }
 
     // Clear the profile only after destroying its WebViews. The marker lets a subsequent
@@ -66,4 +71,23 @@ internal class WeizhenBrowserProfile(noBackupDir: File) {
     private companion object {
         const val PROFILE = "upcpocket-weizhen"
     }
+}
+
+internal fun blockedBrowserResource() = WebResourceResponse(
+    "text/plain", "UTF-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)),
+)
+
+// Configure only the dedicated profile or the isolated worker process, never the host's default profile.
+internal fun configureWeizhenWorkers(workers: android.webkit.ServiceWorkerController) {
+    workers.serviceWorkerWebSettings.allowFileAccess = false
+    workers.serviceWorkerWebSettings.allowContentAccess = false
+    // Workers belong to the profile, so this callback uses the union of its two browser policies.
+    workers.setServiceWorkerClient(object : ServiceWorkerClient() {
+        override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? {
+            val url = request.url
+            return if (WeizhenCatalogNavigation.allowedResource(url, forCourse = false) ||
+                WeizhenCatalogNavigation.allowedResource(url, forCourse = true)
+            ) null else blockedBrowserResource()
+        }
+    })
 }

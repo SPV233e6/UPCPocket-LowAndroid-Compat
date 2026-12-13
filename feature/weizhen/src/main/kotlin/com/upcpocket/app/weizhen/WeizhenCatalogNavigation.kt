@@ -41,6 +41,7 @@ internal class WeizhenCatalogNavigation(startedAt: Long) {
 
     companion object {
         const val HUB = "hub.polymas.com"
+        const val GRAPH = "ai-smart-course-student-pro.zhihuishu.com"
         private const val CATALOG_PATH = "/stu-hike/agent-course-hike/ai-course-center"
         const val CATALOG = "https://$HUB$CATALOG_PATH"
         private const val DIRECTORY_TIMEOUT_MS = 30_000L
@@ -50,24 +51,33 @@ internal class WeizhenCatalogNavigation(startedAt: Long) {
         private const val INSTITUTION_AUTHORIZATION_PATH = "/authorize"
         private const val INSTITUTION_CALLBACK = "oc.zhihuishu.com"
         private const val INSTITUTION_USER = "user.zhihuishu.com"
-        private const val SCHOOL_CAS = "cas.upc.edu.cn"
         private val institutionSessionPath = Regex("$INSTITUTION_AUTHORIZATION_PATH;jsessionid=[A-Za-z0-9._-]{1,128}")
-        private val signInHosts = setOf("passport.zhihuishu.com", "login.zhihuishu.com", "login.polymas.com", SCHOOL_CAS)
+        private val signInHosts = setOf("passport.zhihuishu.com", "login.zhihuishu.com", "login.polymas.com")
         private val catalogHosts = setOf(HUB, "upcwzn.zhihuishu.com", "cloudapi.polymas.com")
+        private const val CDN = "cdn.polymas.com"
+        private val catalogResourceHosts = catalogHosts + signInHosts +
+            setOf(CDN, INSTITUTION_SSO, INSTITUTION_CALLBACK, INSTITUTION_USER)
+        private val courseResourceHosts = catalogHosts + setOf(CDN, GRAPH)
+
+        /** Covers requests that WebView exposes to the client. Login and course readers have different origins. */
+        fun allowedResource(uri: Uri, forCourse: Boolean): Boolean {
+            val hosts = if (forCourse) courseResourceHosts else catalogResourceHosts
+            return uri.scheme == "https" &&
+                (uri.encodedAuthority in hosts || (!forCourse && WeizhenEdition.isSchoolSignInResource(uri)))
+        }
 
         fun allowed(uri: Uri): Boolean = uri.scheme == "https" &&
             (uri.encodedAuthority in catalogHosts || isSignInDestination(uri))
 
         fun upgradeSchoolSignInGet(uri: Uri, method: String): Uri? {
             if (method != "GET" || uri.scheme != "http" || uri.encodedFragment != null) return null
-            val canUpgrade = isInstitutionRedirect(uri) ||
-                (isSchoolCasLogin(uri) && hasInstitutionService(uri))
+            val canUpgrade = isInstitutionRedirect(uri) || WeizhenEdition.canUpgradeSchoolSignIn(uri)
             // Preserve the provider's encoded path and query verbatim.
             return if (canUpgrade) Uri.parse("https:${uri.encodedSchemeSpecificPart}") else null
         }
 
         private fun isSignInDestination(uri: Uri): Boolean = uri.encodedAuthority in signInHosts ||
-            isInstitutionRedirect(uri) || (uri.encodedAuthority == INSTITUTION_USER && uri.encodedFragment == null)
+            isInstitutionRedirect(uri) || WeizhenEdition.isSchoolSignIn(uri) || (uri.encodedAuthority == INSTITUTION_USER && uri.encodedFragment == null)
 
         private fun isInstitutionRedirect(uri: Uri): Boolean {
             if (uri.encodedFragment != null) return false
@@ -77,19 +87,6 @@ internal class WeizhenCatalogNavigation(startedAt: Long) {
                 INSTITUTION_CALLBACK -> path == "/oauth/callback/upc"
                 else -> false
             }
-        }
-
-        private fun isSchoolCasLogin(uri: Uri): Boolean =
-            uri.encodedAuthority == SCHOOL_CAS && uri.encodedPath == "/cas/login"
-
-        private fun hasInstitutionService(uri: Uri): Boolean {
-            val query = uri.encodedQuery ?: return false
-            if (';' in query) return false
-            val service = query.split('&').singleOrNull { Uri.decode(it.substringBefore('=')) == "service" } ?: return false
-            val callback = Uri.parse(Uri.decode(service.substringAfter('=', "")))
-            return (callback.scheme == "http" || callback.scheme == "https") &&
-                callback.encodedAuthority == INSTITUTION_SSO && callback.encodedPath == INSTITUTION_AUTHORIZATION_PATH &&
-                callback.encodedFragment == null
         }
 
         fun blocked(uri: Uri): Failure = if (uri.scheme == "http") Failure.INSECURE_RETURN else Failure.UNEXPECTED_DESTINATION

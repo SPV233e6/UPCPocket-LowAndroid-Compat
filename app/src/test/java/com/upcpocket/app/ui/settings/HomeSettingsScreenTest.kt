@@ -64,7 +64,7 @@ class HomeSettingsScreenTest {
         rule.onNodeWithTag("home_hero_banner_toggle").performScrollTo().performClick()
         rule.onNodeWithText("座右铭").assertIsDisplayed()
         rule.onNodeWithText("随机诗句").assertIsDisplayed()
-        rule.onNodeWithText("随节日变化").assertIsDisplayed()
+        rule.onNodeWithText("随节日与季节变化").assertIsDisplayed()
         rule.onNodeWithText("自定义").assertIsDisplayed()
         rule.onNodeWithTag("home_motto_toggle").performScrollTo().performClick()
         rule.onNodeWithTag("home_module_reorder_toggle").performScrollTo().performClick()
@@ -115,7 +115,7 @@ class HomeSettingsScreenTest {
 
         rule.onNodeWithTag("home_motto_mode_random_poem").assertIsDisplayed().assertIsSelected()
         rule.onNodeWithText("随机诗句").assertIsDisplayed()
-        rule.onNodeWithText("随节日变化").assertIsDisplayed()
+        rule.onNodeWithText("随节日与季节变化").assertIsDisplayed()
         rule.onNodeWithTag("home_motto_mode_custom").assertIsDisplayed()
         rule.onNodeWithTag("home_motto_custom_input").assertDoesNotExist()
 
@@ -209,6 +209,7 @@ class HomeSettingsScreenTest {
             "home_module_visibility_todo",
             "home_module_visibility_services",
             "home_module_visibility_card",
+            "home_module_visibility_teaching_week",
         ).forEach { tag ->
             rule.onNodeWithTag(tag).performScrollTo().assertIsNotEnabled()
         }

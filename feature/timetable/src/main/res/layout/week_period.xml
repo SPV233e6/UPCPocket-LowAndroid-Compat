@@ -1,0 +1,18 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1">
+    <TextView
+        android:id="@+id/week_rule"
+        android:layout_width="match_parent"
+        android:layout_height="1px"
+        android:background="@color/widget_timetable_grid_line" />
+    <TextView
+        android:id="@+id/week_index"
+        android:layout_width="14dp"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textSize="9dp" />
+</FrameLayout>

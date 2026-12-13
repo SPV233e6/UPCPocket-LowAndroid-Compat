@@ -10,7 +10,7 @@ android {
 }
 
 dependencies {
-    implementation(libs.upcpocket.core.classroom)
+    add("compatFullImplementation", libs.upcpocket.core.classroom)
     implementation(project(":core:designsystem"))
     implementation(project(":core:platform"))
     implementation(project(":core:plugin-api"))
@@ -25,8 +25,10 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.okhttp)
 
     testImplementation(libs.junit)
+    testImplementation("com.squareup.okhttp3:mockwebserver:${libs.versions.okhttp.get()}")
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(project(":core:plugin-runtime"))
     testImplementation(libs.robolectric)

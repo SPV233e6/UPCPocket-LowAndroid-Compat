@@ -55,17 +55,6 @@ gradle.taskGraph.whenReady {
     }
 }
 
-// 新版固定使用仓库外长期签名；即使通过聚合任务构建，也禁止 Release 回退开发签名。
-gradle.taskGraph.whenReady {
-    if (allTasks.any { it.project.path == ":app" && it.name.contains("Release", ignoreCase = true) }) {
-        require(hasReleaseSigning && listOf("storePassword", "keyAlias", "keyPassword").all {
-            !keystoreProps.getProperty(it).isNullOrBlank()
-        }) {
-            "新版 Release 需要有效的仓库外长期 keystore 和本机 keystore.properties；禁止回退 debug 签名"
-        }
-    }
-}
-
 // 新包名与长期签名需单独注册微信 AppID；不复用旧包的 wechatAppId。未配置时只显示
 // 复制/分享兜底，不发送 SDK 请求，也不伪造“直达成功”。可写在 gitignore 的
 // keystore.properties 或本机 ~/.gradle/gradle.properties（wechatNextAppId=wx...）。
@@ -95,11 +84,16 @@ android {
         // 2.0.7 本地候选：校园卡入口连接恢复；基于已发布 2.0.6（27）。
         // 仅本机受控安装验收可显式传 e2eVersionCode/e2eVersionName，且构建脚本拒绝 Release。
         // 2.1.2-preview.10 已使用 versionCode 55，2.2.0 使用 56；2.2.1-preview.10 已使用
-        // versionCode 66，2.2.1 正式候选从 67 起跳；高于已发布的 2.2.0 / 56。
-        versionCode = 67
-        versionName = "2.2.1-api28"
+        // versionCode 66，2.2.1 正式版为 67，本次与上游 2.2.2 的 80 对齐。
+        versionCode = 80
+        versionName = "2.2.2-api28"
         buildConfigField("String", "UPDATE_PUBLIC_KEY", buildConfigString(updatePublicKey))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    productFlavors {
+        // Keep the offline build separate from installations with existing campus data.
+        getByName("publicOss") { applicationIdSuffix = ".oss" }
     }
 
     signingConfigs {
@@ -162,6 +156,7 @@ android {
         dex {
             useLegacyPackaging = true
         }
+        resources.pickFirsts += setOf("META-INF/LICENSE", "META-INF/UPCPocket-Android-MIT.txt")
         resources.excludes += setOf(
             "/META-INF/{AL2.0,LGPL2.1}",
             "/META-INF/DEPENDENCIES",
@@ -193,10 +188,13 @@ dependencies {
     implementation(project(":core:account-api"))
     implementation(project(":core:upc-auth"))
     implementation(project(":core:platform"))
+    implementation(project(":core:mcp-mobile"))
+    implementation(libs.kotlinx.serialization.json)
     implementation(project(":core:plugin-api"))
     implementation(project(":core:plugin-runtime"))
     implementation(project(":core:plugin-ui"))
     implementation(project(":feature:card"))
+    implementation(project(":feature:campus-assistant"))
     implementation(project(":feature:power"))
     implementation(project(":feature:classroom"))
     implementation(project(":feature:library"))

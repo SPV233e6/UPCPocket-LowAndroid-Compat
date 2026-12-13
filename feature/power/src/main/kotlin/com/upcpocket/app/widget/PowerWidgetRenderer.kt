@@ -30,11 +30,11 @@ class PowerWidgetRenderer(private val context: Context) {
         val views = RemoteViews(context.packageName, R.layout.widget_power_balance)
         WidgetRenderSupport.applyAppearance(views, R.id.widget_power_root, appearance)
         views.setOnClickPendingIntent(R.id.widget_power_root, openApp())
-        val primary = context.getColor(appearance.textColorResource(DesignSystemR.color.widget_primary))
-        val secondary = context.getColor(appearance.textColorResource(DesignSystemR.color.widget_secondary))
-        views.setTextColor(R.id.widget_power_building, secondary)
-        views.setTextColor(R.id.widget_power_room, primary)
-        views.setTextColor(R.id.widget_power_value, primary)
+        val primary = appearance.textColorResource(DesignSystemR.color.widget_primary)
+        val secondary = appearance.textColorResource(DesignSystemR.color.widget_secondary)
+        WidgetRenderSupport.setTextColor(context, views, R.id.widget_power_building, secondary)
+        WidgetRenderSupport.setTextColor(context, views, R.id.widget_power_room, primary)
+        WidgetRenderSupport.setTextColor(context, views, R.id.widget_power_value, primary)
 
         if (snapshot == null) {
             views.setTextViewText(
@@ -74,7 +74,7 @@ class PowerWidgetRenderer(private val context: Context) {
                 R.id.widget_power_refresh,
                 context.getString(R.string.widget_open_power),
             )
-            views.setFloat(R.id.widget_power_refresh, "setAlpha", if (refreshing) 0.5f else 1f)
+            // Android 10 的 RemoteViews 不允许 ImageButton.setAlpha(float)，由状态行提示刷新。
             return views
         }
 
@@ -97,7 +97,7 @@ class PowerWidgetRenderer(private val context: Context) {
             TypedValue.COMPLEX_UNIT_SP,
             unitTextSize(numberSize),
         )
-        views.setTextColor(R.id.widget_power_unit, secondary)
+        WidgetRenderSupport.setTextColor(context, views, R.id.widget_power_unit, secondary)
         views.setViewVisibility(R.id.widget_power_unit, View.VISIBLE)
 
         WidgetRenderSupport.setMeta(
@@ -119,7 +119,6 @@ class PowerWidgetRenderer(private val context: Context) {
             R.id.widget_power_refresh,
             context.getString(R.string.widget_refresh_power),
         )
-        views.setFloat(R.id.widget_power_refresh, "setAlpha", if (refreshing) 0.5f else 1f)
         return views
     }
 

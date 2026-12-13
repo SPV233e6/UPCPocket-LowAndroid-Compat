@@ -1,0 +1,43 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/week_lesson"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:orientation="vertical">
+    <TextView
+        android:id="@+id/week_lesson_period"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:fallbackLineSpacing="false"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
+        android:breakStrategy="simple"
+        android:maxLines="1"
+        android:textSize="8dp" />
+    <TextView
+        android:id="@+id/week_lesson_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:fallbackLineSpacing="false"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
+        android:breakStrategy="simple"
+        android:maxLines="1"
+        android:textSize="9dp" />
+    <TextView
+        android:id="@+id/week_lesson_room"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:fallbackLineSpacing="false"
+        android:ellipsize="start"
+        android:fontFamily="sans-serif"
+        android:breakStrategy="simple"
+        android:maxLines="1"
+        android:textSize="7dp" />
+</LinearLayout>

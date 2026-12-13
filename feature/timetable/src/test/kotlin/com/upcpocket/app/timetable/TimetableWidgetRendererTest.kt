@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.RemoteViews
@@ -27,8 +28,104 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [31])
+@Config(sdk = [28, 29, 30, 31])
 class TimetableWidgetRendererTest {
+
+    @Test
+    fun `local agenda remains visible without a timetable account`() {
+        val agenda = TimetableWidgetAgenda(TimetableAgendaStatus.READY, listOf(
+            TimetableWidgetAgendaEntry(today, TimetableAgendaKind.SCHEDULE, "09:00", "样例日程"),
+            TimetableWidgetAgendaEntry(today, TimetableAgendaKind.DEADLINE, "10:00", "样例待办"),
+        ))
+        val views = TimetableWidgetRenderer.render(context, TimetableWidgetSnapshot(TimetableWidgetStatus.NO_ACCOUNT, null),
+            refreshing = false, failed = false, openIntent = open, now = testNow, agenda = agenda)
+        val root = views.apply(context, FrameLayout(context))
+        val label = root.findViewById<TextView>(R.id.widget_timetable_agenda)
+        assertEquals(View.VISIBLE, label.visibility)
+        assertTrue(label.text.toString().contains("样例日程"))
+        assertTrue(label.text.toString().contains("+1"))
+    }
+
+    @Test
+    @Config(sdk = [31])
+    fun `host reapply resolves course colors across theme and snapshot changes`() {
+        val day = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_NO
+        })
+        val dayConfig = Configuration(day.resources.configuration)
+        val night = context.createConfigurationContext(Configuration(dayConfig).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
+        })
+        val palette = widgetCourseTileColors(2)
+
+        for (appearance in listOf(WidgetAppearance.SOLID, WidgetAppearance.FROSTED_GLASS)) {
+            val courseViews = rendered(appearance = appearance)
+            val emptyViews = rendered(snapshotOf(), appearance = appearance)
+            val root = courseViews.apply(day, FrameLayout(day))
+            val tile = root.findViewById<View>(R.id.widget_timetable_main)
+            val course = root.findViewById<TextView>(R.id.widget_timetable_course)
+            val time = root.findViewById<TextView>(R.id.widget_timetable_time)
+
+            fun assertCourseStyle(host: Context) {
+                assertEquals(host.getColor(palette.fill), (tile.background as ColorDrawable).color)
+                assertEquals(host.getColor(palette.text), course.currentTextColor)
+                assertEquals(host.getColor(palette.text), time.currentTextColor)
+                assertTrue(tile.clipToOutline)
+                assertTrue(tile.paddingLeft > 0)
+            }
+
+            assertCourseStyle(day)
+            val dayFill = (tile.background as ColorDrawable).color
+            day.resources.updateConfiguration(night.resources.configuration, day.resources.displayMetrics)
+            courseViews.reapply(day, root)
+            assertCourseStyle(night)
+            assertFalse(dayFill == (tile.background as ColorDrawable).color)
+
+            emptyViews.reapply(day, root)
+            assertEquals(night.getColor(DesignSystemR.color.widget_primary), course.currentTextColor)
+            assertNull(tile.background)
+            assertFalse(tile.clipToOutline)
+            assertEquals(0, tile.paddingLeft)
+
+            courseViews.reapply(day, root)
+            assertCourseStyle(night)
+            day.resources.updateConfiguration(dayConfig, day.resources.displayMetrics)
+            courseViews.reapply(day, root)
+            assertCourseStyle(day)
+            assertEquals(dayFill, (tile.background as ColorDrawable).color)
+        }
+    }
+
+    @Test
+    fun `empty course day uses first personal agenda as main content`() {
+        val agenda = TimetableWidgetAgenda(TimetableAgendaStatus.READY, listOf(
+            TimetableWidgetAgendaEntry(today, TimetableAgendaKind.SCHEDULE, "09:00", "样例日程"),
+        ))
+        val snapshot = TimetableWidgetSnapshot(TimetableWidgetStatus.OK, today, emptyList())
+        val views = TimetableWidgetRenderer.render(context, snapshot, refreshing = false, failed = false,
+            openIntent = open, now = testNow, agenda = agenda)
+        val root = views.apply(context, FrameLayout(context))
+        assertEquals("样例日程", root.findViewById<TextView>(R.id.widget_timetable_course).text.toString())
+        assertEquals("日程 09:00", root.findViewById<TextView>(R.id.widget_timetable_time).text.toString())
+    }
+
+    @Test
+    @Config(sdk = [28, 29, 30])
+    fun legacyRedrawResolvesDayAndNightColors() {
+        for (mode in listOf(Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES)) {
+            val host = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
+                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or mode
+            })
+            val views = rendered(context = host)
+            val root = views.apply(host, FrameLayout(host))
+            val tile = root.findViewById<View>(R.id.widget_timetable_main)
+            val palette = widgetCourseTileColors(2)
+            val fill = (tile.background as android.graphics.drawable.GradientDrawable).color!!.defaultColor
+            assertEquals(host.getColor(palette.fill), fill)
+            assertEquals(host.getColor(palette.text), root.findViewById<TextView>(R.id.widget_timetable_course).currentTextColor)
+            assertEquals(R.layout.widget_timetable_today_v222, views.layoutId)
+        }
+    }
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val zone = ZoneId.of("Asia/Shanghai")
@@ -66,6 +163,7 @@ class TimetableWidgetRendererTest {
         layout: TimetableWidgetLayout = TimetableWidgetLayout.forSize(172, 234, 1f),
         appearance: WidgetAppearance = WidgetAppearance.SOLID,
         now: ZonedDateTime = testNow,
+        context: Context = this.context,
     ): RemoteViews = TimetableWidgetRenderer.render(
         context = context,
         snapshot = snapshot,
@@ -118,7 +216,7 @@ class TimetableWidgetRendererTest {
         )
         states.forEach { snapshot ->
             val views = rendered(snapshot)
-            assertEquals(R.layout.widget_timetable_today, views.layoutId)
+            assertEquals(if (android.os.Build.VERSION.SDK_INT >= 31) R.layout.widget_timetable_today else R.layout.widget_timetable_today_v222, views.layoutId)
         }
     }
 
@@ -320,7 +418,7 @@ class TimetableWidgetRendererTest {
                 assertEquals(0, remaining.layout.getEllipsisCount(0))
                 assertTrue(remaining.bottom <= root.height)
                 assertEquals(
-                    context.getColor(appearance.textColorResource(DesignSystemR.color.widget_accent)),
+                    remaining.context.getColor(widgetCourseTileColors(2).text),
                     remaining.currentTextColor,
                 )
             }
@@ -367,5 +465,9 @@ class TimetableWidgetRendererTest {
         val failedHint = root.findViewById<TextView>(R.id.widget_timetable_location)
         assertEquals(View.VISIBLE, failedHint.visibility)
         assertEquals("更新失败 · 显示缓存", failedHint.text.toString())
+        assertEquals(
+            failedHint.context.getColor(widgetCourseTileColors(2).error),
+            failedHint.currentTextColor,
+        )
     }
 }

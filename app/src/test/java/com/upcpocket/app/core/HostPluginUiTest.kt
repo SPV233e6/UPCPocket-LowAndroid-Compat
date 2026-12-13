@@ -255,8 +255,10 @@ class HostPluginUiTest {
                 "floorplan.home",
                 "jwxt.home",
                 "curriculum.home",
+                "curriculum.target",
                 "weizhen.todo",
                 "learning.assignments",
+                "baitong.home",
             ),
             AppGraph.ui.pages.map { it.routeId.value }.toSet(),
         )
@@ -265,10 +267,20 @@ class HostPluginUiTest {
                 it.pluginId.value in setOf(
                     "card", "power", "classroom", "library", "focus", "timetable", "grades", "todo",
                     "shiguang", "serviceportal", "campusmap", "directory", "floorplan", "jwxt",
-                    "curriculum", "weizhen", "learning",
+                    "curriculum", "weizhen", "learning", "baitong",
                 )
             },
         )
+    }
+
+    @Test
+    fun `assistant is available from general services with a registered page`() {
+        val entry = AppGraph.ui.entriesFor(UiSurface.SERVICE_DIRECTORY)
+            .single { it.entryId.value == "baitong.home" }
+        assertEquals("小石子", entry.title)
+        assertEquals(UiCategory.GENERAL, entry.category)
+        assertEquals("baitong.home", entry.route?.value)
+        assertNotNull(AppGraph.ui.page(entry.route!!))
     }
 
     @Test
@@ -281,9 +293,16 @@ class HostPluginUiTest {
         assertNotNull(AppGraph.ui.page(entry.route!!))
 
         val plugin = requireNotNull(AppGraph.activePlugins.plugin(PluginId.parse("curriculum")))
+        val targetRoute = com.upcpocket.app.curriculum.CurriculumPlugin.TARGET_ROUTE
+        assertNotNull(AppGraph.ui.page(targetRoute))
+        assertTrue(AppGraph.ui.entriesFor(UiSurface.SERVICE_DIRECTORY).none { it.route == targetRoute })
         assertTrue(plugin.descriptor.dependencies.isEmpty())
-        assertEquals(setOf(CurriculumCapabilities.progress.id), plugin.descriptor.capabilities)
+        assertEquals(
+            setOf(CurriculumCapabilities.progress.id, CurriculumCapabilities.query.id),
+            plugin.descriptor.capabilities,
+        )
         assertNotNull(AppGraph.activePlugins.capability(CurriculumCapabilities.progress))
+        assertNotNull(AppGraph.activePlugins.capability(CurriculumCapabilities.query))
     }
 
     @Test

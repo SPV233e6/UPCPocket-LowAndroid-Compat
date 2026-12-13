@@ -8,6 +8,7 @@ import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.widget.TextView
 import com.upcpocket.app.timetable.TimetableTodayTomorrowWidgetLayout
+import com.upcpocket.app.timetable.TimetableWeekWidgetLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,10 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/**
- * 本周课表只接受保守尺寸：Launcher 给出横竖屏两套上下界时取较小高度，
- * 否则横屏较矮的组件会被当成高组件，七日行被裁掉。
- */
+/** Both calendar grids must use the height paired with each orientation. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [31], application = android.app.Application::class)
 class WidgetSizeTest {
@@ -33,7 +31,7 @@ class WidgetSizeTest {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 300)
         }
-        val views = WidgetUpdates.todayTomorrowRemoteViews(options) { size ->
+        val views = WidgetUpdates.calendarRemoteViews(options) { size ->
             RemoteViews("android", android.R.layout.simple_list_item_1).apply {
                 setTextViewText(android.R.id.text1, "${size?.width} x ${size?.height}")
             }
@@ -49,47 +47,29 @@ class WidgetSizeTest {
     }
 
     @Test
-    fun `week widget uses the smaller reported bounds so landscape does not clip rows`() {
-        val size = WidgetUpdates.conservativeWidgetSize(
-            minWidth = 180,
-            maxWidth = 320,
-            minHeight = 180,
-            maxHeight = 250,
-        )
-
-        assertEquals(180, size.widthDp)
-        assertEquals(180, size.heightDp)
+    fun `week grid uses the tall portrait area and short landscape area independently`() {
+        val sizes = WidgetUpdates.calendarWidgetSizeCandidates(null, 224, 304, 206, 282)
+        assertEquals(listOf(SizeF(224f, 282f), SizeF(304f, 206f)), sizes)
+        val layouts = sizes.map { TimetableWeekWidgetLayout.forSize(it.width.toInt(), it.height.toInt(), 1f) }
+        assertTrue(layouts.first().showLocation)
+        assertEquals(185, layouts.first().gridHeightDp)
+        assertTrue(!layouts.last().showLocation)
     }
 
     @Test
-    fun `missing lower bounds fall back to the only available bound`() {
-        val size = WidgetUpdates.conservativeWidgetSize(
-            minWidth = 0,
-            maxWidth = 250,
-            minHeight = 0,
-            maxHeight = 250,
-        )
-
-        assertEquals(250, size.widthDp)
-        assertEquals(250, size.heightDp)
+    fun `missing lower bounds retain a safe layout`() {
+        val sizes = WidgetUpdates.calendarWidgetSizeCandidates(null, 0, 250, 0, 250)
+        assertTrue(sizes.any { it.width == 250f && it.height <= 140f })
     }
 
     @Test
     fun `unknown options stay zero and are handled by the layout defaults`() {
-        val size = WidgetUpdates.conservativeWidgetSize(
-            minWidth = 0,
-            maxWidth = 0,
-            minHeight = 0,
-            maxHeight = 0,
-        )
-
-        assertEquals(0, size.widthDp)
-        assertEquals(0, size.heightDp)
+        assertTrue(WidgetUpdates.calendarWidgetSizeCandidates(null, 0, 0, 0, 0).isEmpty())
     }
 
     @Test
     fun `today tomorrow widget prefers supplied sizes and removes invalid duplicates`() {
-        val sizes = WidgetUpdates.todayTomorrowWidgetSizeCandidates(
+        val sizes = WidgetUpdates.calendarWidgetSizeCandidates(
             reportedSizes = listOf(
                 SizeF(180f, 140f),
                 null,
@@ -110,14 +90,14 @@ class WidgetSizeTest {
     @Test
     fun `today tomorrow widget builds portrait and landscape candidates from bounds`() {
         val expected = listOf(SizeF(180f, 300f), SizeF(320f, 110f))
-        val fromMissingOption = WidgetUpdates.todayTomorrowWidgetSizeCandidates(
+        val fromMissingOption = WidgetUpdates.calendarWidgetSizeCandidates(
             reportedSizes = null,
             minWidth = 180,
             maxWidth = 320,
             minHeight = 110,
             maxHeight = 300,
         )
-        val fromEmptyOption = WidgetUpdates.todayTomorrowWidgetSizeCandidates(
+        val fromEmptyOption = WidgetUpdates.calendarWidgetSizeCandidates(
             reportedSizes = emptyList(),
             minWidth = 180,
             maxWidth = 320,
@@ -131,14 +111,14 @@ class WidgetSizeTest {
 
     @Test
     fun `today tomorrow widget deduplicates equal or one-sided orientation bounds`() {
-        val sameBounds = WidgetUpdates.todayTomorrowWidgetSizeCandidates(
+        val sameBounds = WidgetUpdates.calendarWidgetSizeCandidates(
             reportedSizes = null,
             minWidth = 240,
             maxWidth = 240,
             minHeight = 140,
             maxHeight = 140,
         )
-        val oneUsableOrientation = WidgetUpdates.todayTomorrowWidgetSizeCandidates(
+        val oneUsableOrientation = WidgetUpdates.calendarWidgetSizeCandidates(
             reportedSizes = null,
             minWidth = 180,
             maxWidth = 0,
@@ -152,7 +132,7 @@ class WidgetSizeTest {
 
     @Test
     fun `one supplied size keeps both legacy orientation candidates`() {
-        val sizes = WidgetUpdates.todayTomorrowWidgetSizeCandidates(
+        val sizes = WidgetUpdates.calendarWidgetSizeCandidates(
             reportedSizes = listOf(SizeF(210f, 150f)),
             minWidth = 180,
             maxWidth = 320,
@@ -176,7 +156,7 @@ class WidgetSizeTest {
 
     @Test
     fun `single tall reported size gets an additional safe height candidate`() {
-        val sizes = WidgetUpdates.todayTomorrowWidgetSizeCandidates(
+        val sizes = WidgetUpdates.calendarWidgetSizeCandidates(
             reportedSizes = listOf(SizeF(210f, 300f)),
             minWidth = 0,
             maxWidth = 0,
@@ -193,7 +173,7 @@ class WidgetSizeTest {
 
     @Test
     fun `single tall reported size adds safe height when legacy bounds add another tall candidate`() {
-        val sizes = WidgetUpdates.todayTomorrowWidgetSizeCandidates(
+        val sizes = WidgetUpdates.calendarWidgetSizeCandidates(
             reportedSizes = listOf(SizeF(210f, 300f)),
             minWidth = 180,
             maxWidth = 0,
@@ -217,14 +197,14 @@ class WidgetSizeTest {
 
     @Test
     fun `incomplete height bounds stay conservative`() {
-        val cappedMissingMinimum = WidgetUpdates.todayTomorrowWidgetSizeCandidates(
+        val cappedMissingMinimum = WidgetUpdates.calendarWidgetSizeCandidates(
             reportedSizes = null,
             minWidth = 180,
             maxWidth = 320,
             minHeight = 0,
             maxHeight = 340,
         )
-        val keepsKnownMinimum = WidgetUpdates.todayTomorrowWidgetSizeCandidates(
+        val keepsKnownMinimum = WidgetUpdates.calendarWidgetSizeCandidates(
             reportedSizes = emptyList(),
             minWidth = 180,
             maxWidth = 320,
@@ -241,7 +221,7 @@ class WidgetSizeTest {
 
     @Test
     fun `today tomorrow widget returns no candidates when every bound is missing`() {
-        val sizes = WidgetUpdates.todayTomorrowWidgetSizeCandidates(
+        val sizes = WidgetUpdates.calendarWidgetSizeCandidates(
             reportedSizes = null,
             minWidth = 0,
             maxWidth = 0,
@@ -253,7 +233,7 @@ class WidgetSizeTest {
         // An empty candidate list selects the single RemoteViews path; zero dimensions let
         // forSize use its standard 250×140dp default.
         assertEquals(
-            5,
+            TimetableTodayTomorrowWidgetLayout.forSize(250, 140, 1f).maxCoursesPerDay,
             TimetableTodayTomorrowWidgetLayout.forSize(0, 0, 1f).maxCoursesPerDay,
         )
     }
@@ -263,7 +243,7 @@ class WidgetSizeTest {
         val reported = (1..20).map { index ->
             SizeF((100 + index).toFloat(), (120 + index).toFloat())
         }
-        val sizes = WidgetUpdates.todayTomorrowWidgetSizeCandidates(
+        val sizes = WidgetUpdates.calendarWidgetSizeCandidates(
             reportedSizes = reported,
             minWidth = 0,
             maxWidth = 0,

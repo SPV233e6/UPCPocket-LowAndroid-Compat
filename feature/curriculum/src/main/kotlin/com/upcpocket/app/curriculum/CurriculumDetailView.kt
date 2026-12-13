@@ -153,6 +153,7 @@ internal fun MajorDetailWorkspace(
     progressLinks: CurriculumProgressLinks? = null,
     progress: CurriculumProgressPresenter? = null,
     onOpenGrades: () -> Unit = {},
+    initialDirection: String? = null,
 ) {
     val major = entry.major
     val pageActive = LocalPluginPageActive.current
@@ -175,7 +176,7 @@ internal fun MajorDetailWorkspace(
     var activeTab by rememberSaveable(major.majorId, stateSaver = detailTabSaver) { mutableStateOf(DetailSubTab.COURSES) }
     val tabInput = rememberCampusTabInput()
     val tabPaneMotion = rememberCampusTabPaneMotion(activeTab.ordinal, tabInput)
-    var filter by rememberSaveable(major.majorId, stateSaver = courseFilterSaver) { mutableStateOf(CurriculumCourseFilter()) }
+    var filter by rememberSaveable(major.majorId, initialDirection, stateSaver = courseFilterSaver) { mutableStateOf(CurriculumCourseFilter(directionCode = initialDirection)) }
     var showMoreFilters by rememberSaveable(major.majorId) { mutableStateOf(false) }
     var selectedSemesterTabFilter by rememberSaveable(major.majorId) { mutableStateOf<String?>(null) }
     var expandedOfferingList by rememberSaveable(major.majorId) { mutableStateOf(arrayListOf<String>()) }
@@ -284,8 +285,12 @@ internal fun MajorDetailWorkspace(
     // Once handed over, never swap states again when the user later expands electives.
     val placeholderListState = remember(major.majorId) { LazyListState() }
     var listHandedOver by remember(major.majorId) { mutableStateOf(false) }
+    val standaloneElectives = entry.cohort == "2023" &&
+        detail?.courseGroups.orEmpty().none { it.category == "general_elective" }
     val electivesVisible = activeTab == DetailSubTab.COURSES && !filter.hasActiveFilter && geExpanded &&
-        detail?.courseGroups.orEmpty().any { it.category == "general_elective" && it.groupId !in effectiveCollapsedGroups }
+        (standaloneElectives || detail?.courseGroups.orEmpty().any {
+            it.category == "general_elective" && it.groupId !in effectiveCollapsedGroups
+        })
     val readyForHandover = detailState is DetailLoadState.Ready &&
         (!electivesVisible || geState is GeneralElectiveLoadState.Ready)
     val displayedListState = if (listHandedOver || readyForHandover) listState else placeholderListState
@@ -334,7 +339,7 @@ internal fun MajorDetailWorkspace(
                     scope.launch { listState.animateScrollToItem(1) }
                 },
                 onOpenUrl = onOpenUrl,
-                source = source,
+                basePdfUrl = basePdfUrl,
                 scrollTitle = scrollTitle?.takeIf { pageActive && scrollTitleEnabled },
             )
         }
@@ -370,6 +375,7 @@ internal fun MajorDetailWorkspace(
                     expandedOfferingIds = expandedOfferingIds,
                     geExpanded = geExpanded,
                     geState = geState,
+                    standaloneElectives = standaloneElectives,
                     selectedGeModuleId = selectedGeModuleId,
                     cohortLabel = entry.cohortLabel,
                     onFilterChange = { next ->
@@ -483,7 +489,7 @@ private fun MajorCompactHeaderCard(
     verified: Boolean,
     detail: CurriculumMajorDetail?,
     conflictCount: Int,
-    source: CurriculumSource?,
+    basePdfUrl: String?,
     onJumpToConflict: () -> Unit,
     onOpenUrl: (String) -> Unit,
     scrollTitle: CampusScrollTitle?,
@@ -582,17 +588,19 @@ private fun MajorCompactHeaderCard(
                     )
                     if (conflictCount > 0) {
                         CampusTextButton(onClick = onJumpToConflict) { Text("查看对照") }
-                    } else if (source != null) {
-                        buildOfficialPdfPageUrl(source, major.startPdfPage)?.let { url ->
-                            CampusTextButton(onClick = { onOpenUrl(url) }) {
-                                Text("第${major.startPdfPage}页")
-                            }
+                    } else if (basePdfUrl != null) {
+                        CampusTextButton(onClick = { onOpenUrl(basePdfUrl) }) {
+                            Text("第${major.startPdfPage}页")
                         }
                     }
                 }
             } else if (detail != null && major.detailStatus == "partial") {
                 Text(
-                    "部分条目或本研分流方向学分以原件表格为准（PDF p.${major.startPdfPage}–${major.endPdfPage}）",
+                    if (basePdfUrl != null) {
+                        "部分条目或本研分流方向学分以原件表格为准（PDF p.${major.startPdfPage}–${major.endPdfPage}）"
+                    } else {
+                        "部分修读要求待核对，详见「说明」"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -659,6 +667,7 @@ private fun LazyListScope.coursesTabItems(
     expandedOfferingIds: Set<String>,
     geExpanded: Boolean,
     geState: GeneralElectiveLoadState,
+    standaloneElectives: Boolean,
     selectedGeModuleId: String?,
     cohortLabel: String,
     onFilterChange: (CurriculumCourseFilter) -> Unit,
@@ -705,7 +714,11 @@ private fun LazyListScope.coursesTabItems(
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("当前专业仅包含学分汇总摘要", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "可切换至「学分」查看汇总构成，或点击右上角「核对原文」查阅官网 PDF 第 ${major.startPdfPage} 页。",
+                                if (source?.let { buildOfficialPdfPageUrl(it, major.startPdfPage) } != null) {
+                                    "可切换至「学分」查看汇总构成，或点击右上角「核对原文」查阅官网 PDF 第 ${major.startPdfPage} 页。"
+                                } else {
+                                    "可切换至「学分」查看汇总构成。"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -814,7 +827,7 @@ private fun LazyListScope.coursesTabItems(
                                         filter.copy(directionCode = if (filter.directionCode == dir.code) null else dir.code),
                                     )
                                 },
-                                label = { Text("${dir.code}·${dir.name}") },
+                                label = { Text(if (dir.code == dir.name) dir.name else "${dir.code}·${dir.name}") },
                             )
                         }
                     }
@@ -850,6 +863,50 @@ private fun LazyListScope.coursesTabItems(
         return
     }
 
+    fun addGeneralElectiveItems(key: String) {
+        item(key = "ge_toggle_$key", contentType = "ge_banner") {
+            GeneralElectiveToggleCard(
+                cohortLabel = cohortLabel,
+                expanded = geExpanded,
+                geState = geState,
+                onToggle = onToggleGeExpand,
+                onRetry = onRetryGe,
+            )
+        }
+        if (!geExpanded || geState !is GeneralElectiveLoadState.Ready) return
+        val geCatalog = geState.catalog ?: return
+        item(key = "ge_notice_$key", contentType = "ge_notice") {
+            GeneralElectiveNoticeCard(
+                catalog = geCatalog,
+                selectedModuleId = selectedGeModuleId,
+                onSelectModule = onSelectGeModule,
+                onOpenUrl = onOpenUrl,
+            )
+        }
+        val visibleGeModules = geCatalog.modules.filter {
+            selectedGeModuleId == null || it.moduleId == selectedGeModuleId
+        }
+        visibleGeModules.forEach { mod ->
+            item(key = "ge_mod_${key}_${mod.moduleId}", contentType = "ge_module_header") {
+                Text(
+                    if (mod.courses.isEmpty()) "${mod.moduleName}（本版未列课程）"
+                    else "${mod.moduleName}（${mod.courses.size} 门）",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp),
+                )
+            }
+            items(
+                items = mod.courses,
+                key = { "ge_c_${key}_${mod.moduleId}_${it.courseCode}" },
+                contentType = { "ge_course_row" },
+            ) { geCourse ->
+                GeneralElectiveCourseCard(geCourse, coreLabel = if (geCatalog.cohort == "2023") "核心课程" else "核心20")
+            }
+        }
+    }
+
+    if (standaloneElectives) addGeneralElectiveItems("standalone")
+
     detail.courseGroups.forEach { group ->
         val groupCourses = resolvedByGroup[group.groupId].orEmpty()
         val isCollapsed = group.groupId in effectiveCollapsedGroups
@@ -864,49 +921,7 @@ private fun LazyListScope.coursesTabItems(
         }
 
         if (!isCollapsed) {
-            if (group.category == "general_elective") {
-                item(key = "ge_toggle_${group.groupId}", contentType = "ge_banner") {
-                    GeneralElectiveToggleCard(
-                        cohortLabel = cohortLabel,
-                        expanded = geExpanded,
-                        geState = geState,
-                        onToggle = onToggleGeExpand,
-                        onRetry = onRetryGe,
-                    )
-                }
-                if (geExpanded && geState is GeneralElectiveLoadState.Ready) {
-                    val geCatalog = geState.catalog
-                    if (geCatalog != null) {
-                        item(key = "ge_notice_${group.groupId}", contentType = "ge_notice") {
-                            GeneralElectiveNoticeCard(
-                                catalog = geCatalog,
-                                selectedModuleId = selectedGeModuleId,
-                                onSelectModule = onSelectGeModule,
-                                onOpenUrl = onOpenUrl,
-                            )
-                        }
-                        val visibleGeModules = geCatalog.modules.filter {
-                            selectedGeModuleId == null || it.moduleId == selectedGeModuleId
-                        }
-                        visibleGeModules.forEach { mod ->
-                            item(key = "ge_mod_${group.groupId}_${mod.moduleId}", contentType = "ge_module_header") {
-                                Text(
-                                    "${mod.moduleName}（${mod.courses.size} 门）",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    modifier = Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp),
-                                )
-                            }
-                            items(
-                                items = mod.courses,
-                                key = { "ge_c_${group.groupId}_${mod.moduleId}_${it.courseCode}" },
-                                contentType = { "ge_course_row" },
-                            ) { geCourse ->
-                                GeneralElectiveCourseCard(geCourse)
-                            }
-                        }
-                    }
-                }
-            }
+            if (group.category == "general_elective") addGeneralElectiveItems(group.groupId)
 
             if (groupCourses.isNotEmpty()) {
                 items(
@@ -1277,7 +1292,8 @@ private fun LazyListScope.proseTabItems(
                         modifier = Modifier.semantics { heading() },
                     )
                     directions.forEach { d ->
-                        Text("• ${d.code} 方向：${d.name}", style = MaterialTheme.typography.bodySmall)
+                        val label = if (d.code == d.name) d.name else "${d.code} 方向：${d.name}"
+                        Text("• $label", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -1383,7 +1399,7 @@ private fun LazyListScope.proseTabItems(
         GlassCard(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "官方培养方案原文溯源",
+                    if (basePdfUrl != null) "官方培养方案原文溯源" else "培养方案来源",
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.semantics { heading() },
                 )
@@ -1391,7 +1407,12 @@ private fun LazyListScope.proseTabItems(
                     Text(
                         buildString {
                             append("来源文本：${source.title}\n")
-                            append("PDF 页码范围：第 ${major.startPdfPage}–${major.endPdfPage} 页")
+                            source.sourceEdition?.let { append("$it\n") }
+                            if (basePdfUrl != null) {
+                                append("PDF 页码范围：第 ${major.startPdfPage}–${major.endPdfPage} 页")
+                            } else {
+                                append("此版本 PDF 第 ${major.startPdfPage}–${major.endPdfPage} 页")
+                            }
                             major.printedPage?.let { append("（方案内起止页第 $it 页）") }
                             append(" · 核对日期：${source.checkedOn}")
                         },
@@ -1523,7 +1544,7 @@ private fun GeneralElectiveToggleCard(
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    "按需加载公开通识选修五大模块目录快照",
+                    "按需加载通识选修五大模块目录快照",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1574,8 +1595,8 @@ private fun GeneralElectiveNoticeCard(
                     )
                 }
             }
-            if (isAllowedUpcHttpsUrl(catalog.officialUrl)) {
-                CampusTextButton(onClick = { onOpenUrl(catalog.officialUrl) }) {
+            catalog.officialUrl?.takeIf(::isAllowedUpcHttpsUrl)?.let { url ->
+                CampusTextButton(onClick = { onOpenUrl(url) }) {
                     Text("查看学校通识选修原文")
                 }
             }
@@ -1584,7 +1605,7 @@ private fun GeneralElectiveNoticeCard(
 }
 
 @Composable
-private fun GeneralElectiveCourseCard(course: GeneralElectiveCourse) {
+private fun GeneralElectiveCourseCard(course: GeneralElectiveCourse, coreLabel: String) {
     GlassCard(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1600,7 +1621,7 @@ private fun GeneralElectiveCourseCard(course: GeneralElectiveCourse) {
                             if ("周" in it) it else "${it}学时"
                         },
                         course.semesterRaw?.let { "学期 $it" },
-                        if (course.isCore20) "核心20" else null,
+                        coreLabel.takeIf { course.isCore20 && course.note?.contains(it) != true },
                         course.note,
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall,
@@ -1732,7 +1753,7 @@ private fun CourseOfferingCard(
                     if (o.directionCodes.isNotEmpty()) {
                         val namedDirs = o.directionCodes.joinToString("、") { code ->
                             val nm = directionNameMap[code]
-                            if (nm != null) "$code（$nm）" else code
+                            if (nm != null && nm != code) "$code（$nm）" else code
                         }
                         Text(
                             "适用方向：$namedDirs",

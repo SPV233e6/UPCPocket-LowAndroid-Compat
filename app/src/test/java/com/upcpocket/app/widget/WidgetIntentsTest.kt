@@ -148,7 +148,9 @@ class WidgetIntentsTest {
                 WidgetProviderVariant.TIMETABLE,
                 WidgetProviderVariant.TIMETABLE_GLASS,
                 WidgetProviderVariant.TIMETABLE_WEEK,
+                WidgetProviderVariant.TIMETABLE_WEEK_GLASS,
                 WidgetProviderVariant.TIMETABLE_TODAY_TOMORROW,
+                WidgetProviderVariant.TIMETABLE_TODAY_TOMORROW_GLASS,
             ),
             WidgetProviderVariant.forKind(WidgetKind.TIMETABLE),
         )
@@ -299,6 +301,29 @@ class WidgetIntentsTest {
         assertEquals(
             listOf(WidgetProviderVariant.TODO, WidgetProviderVariant.TODO_GLASS),
             WidgetProviderVariant.forKind(WidgetKind.TODO),
+        )
+    }
+
+    @Test
+    fun `week widget navigation actions are explicit immutable broadcasts with distinct request codes`() {
+        val prev = WidgetIntents.weekAction(context, WidgetIntents.ACTION_WEEK_PREV, 77)
+        val next = WidgetIntents.weekAction(context, WidgetIntents.ACTION_WEEK_NEXT, 77)
+        val today = WidgetIntents.weekAction(context, WidgetIntents.ACTION_WEEK_TODAY, 77)
+        val glass = WidgetIntents.weekAction(context, WidgetIntents.ACTION_WEEK_PREV, 78, WidgetProviderVariant.TIMETABLE_WEEK_GLASS)
+        assertEquals(TimetableWeekGlassWidgetProvider::class.java.name, Shadows.shadowOf(glass).savedIntent.component?.className)
+        assertEquals(WidgetAppearance.FROSTED_GLASS, WidgetProviderVariant.TIMETABLE_WEEK_GLASS.fixedAppearance)
+        assertEquals(WidgetAppearance.FROSTED_GLASS, WidgetProviderVariant.TIMETABLE_TODAY_TOMORROW_GLASS.fixedAppearance)
+
+        assertTrue(prev != next)
+        assertTrue(next != today)
+        assertTrue(prev != today)
+        assertTrue(
+            WidgetIntents.weekActionRequestCode(WidgetIntents.ACTION_WEEK_PREV, 77) !=
+                WidgetIntents.weekActionRequestCode(WidgetIntents.ACTION_WEEK_NEXT, 77),
+        )
+        assertTrue(
+            WidgetIntents.weekActionRequestCode(WidgetIntents.ACTION_WEEK_NEXT, 77) !=
+                WidgetIntents.weekActionRequestCode(WidgetIntents.ACTION_WEEK_TODAY, 77),
         )
     }
 }

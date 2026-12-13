@@ -21,6 +21,33 @@ class CurriculumCreditProgressTest {
     private fun grade(code: String?, name: String, credit: String = "1.5", nature: String? = null, outcome: CurriculumGradeOutcome = CurriculumGradeOutcome.PASSED) =
         CurriculumGrade(code, name, BigDecimal(credit), nature, outcome)
 
+    @Test fun delayedTargetResultCannotOpenAfterTargetChangeOrNewerRequest() = kotlinx.coroutines.test.runTest {
+        val target = CurriculumTarget("2026", "sample", "major", "A")
+        val targets = kotlinx.coroutines.flow.MutableStateFlow<CurriculumTarget?>(target)
+        var generation = 1
+        assertEquals(true, isCurrentTargetRequest(targets, target, 1) { generation })
+        targets.value = null
+        assertEquals(false, isCurrentTargetRequest(targets, target, 1) { generation })
+        targets.value = target.copy(directionCode = "B")
+        assertEquals(false, isCurrentTargetRequest(targets, target, 1) { generation })
+        targets.value = target
+        generation = 2
+        assertEquals(false, isCurrentTargetRequest(targets, target, 1) { generation })
+    }
+
+    @Test fun progressThresholdAcceptsOnlyUnsignedOrdinaryDecimal() {
+        assertEquals(BigDecimal("137.5"), CurriculumCreditFormat.parseProgressCredit(" 137.5 "))
+        listOf("+1", "-1", "1e2", ".5", "1.", "1,5", "9".repeat(33)).forEach {
+            assertNull(CurriculumCreditFormat.parseProgressCredit(it))
+        }
+        val result = calculateCurriculumProgress(
+            major(AdditiveCreditModule("专业必修课程", "1e2")),
+            detail(group("major_required", course("A", "示例课程"))), null, null, null, emptyList(),
+        )
+        assertNull(result.categories.single().required)
+        assertNull(result.categories.single().remaining)
+    }
+
     @Test fun codePriorityNameNormalizationAndRetakeDeduplication() {
         val m = major(AdditiveCreditModule("大类基础课程", "4.25"), AdditiveCreditModule("专业选修课程", "2"))
         val d = detail(group("foundation", course("A1", "数学（1）")), group("major_elective", course("B1", "另一门", false)))
@@ -152,6 +179,21 @@ class CurriculumCreditProgressTest {
             courses = listOf(course("CST310721021", "计算机视觉", false)),
         )))
         assertEquals(BigDecimal("2"), calculateCurriculumProgress(m, sameCode, null, null, null, listOf(noCode)).categories.single().earned)
+    }
+
+    @Test fun legacyPlanTotalConflictWithholdsThresholdsAndKeepsEarnedCredits() {
+        val m = major(AdditiveCreditModule("必修课程", "127.5"), AdditiveCreditModule("选修课程", "0"))
+            .copy(graduationMinCredits = "160", verificationStatus = "needs_review")
+        val d = detail(group("major_elective", course("A", "选修示例", required = false)))
+        val grades = listOf(grade("A", "选修示例", "2"))
+        val conflict = calculateCurriculumProgress(m, d, null, null, null, grades)
+        assertEquals(listOf(null, null), conflict.categories.map { it.required })
+        assertEquals(listOf(null, null), conflict.categories.map { it.remaining })
+        assertEquals(BigDecimal("2"), conflict.categories[1].earned)
+
+        val conserved = calculateCurriculumProgress(m.copy(graduationMinCredits = "127.50"), d, null, null, null, emptyList())
+        assertEquals(BigDecimal.ZERO, conserved.categories[1].required)
+        assertEquals(BigDecimal.ZERO, conserved.categories[1].remaining)
     }
 
     @Test fun publicCatalogAlsoParticipatesInNameAmbiguity() {
