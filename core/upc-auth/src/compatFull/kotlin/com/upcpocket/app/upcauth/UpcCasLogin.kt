@@ -693,13 +693,15 @@ internal class UpcCasHttpSession(
         url: String,
         headers: Map<String, String> = emptyMap(),
         body: String? = null,
-    ): UpcAuthHttpResponse = requestWithCookieInfo(method, url, headers, body).response
+        initialJwxtEntry: Boolean = false,
+    ): UpcAuthHttpResponse = requestWithCookieInfo(method, url, headers, body, initialJwxtEntry).response
 
     fun requestWithCookieInfo(
         method: String,
         url: String,
         headers: Map<String, String> = emptyMap(),
         body: String? = null,
+        initialJwxtEntry: Boolean = false,
     ): UpcAuthSessionRequestResult {
         val requestCookies = synchronized(stateLock) {
             if (cleared) throw UpcAuthTransportException(UpcAuthTransportFailure.PROTOCOL)
@@ -712,7 +714,13 @@ internal class UpcCasHttpSession(
         } else {
             headers.filterKeys { !it.equals("Cookie", ignoreCase = true) } + ("Cookie" to cookieHeader)
         }
-        val response = transport.execute(UpcAuthHttpRequest(method, url, merged, body))
+        val response = transport.execute(
+            UpcAuthHttpRequest(
+                method, url, merged, body,
+                collectTransportDiagnostics = initialJwxtEntry,
+                initialJwxtEntry = initialJwxtEntry,
+            ),
+        )
         synchronized(stateLock) {
             if (!cleared) jar.save(url, response.headers["set-cookie"].orEmpty())
         }

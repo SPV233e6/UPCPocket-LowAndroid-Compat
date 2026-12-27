@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
@@ -225,7 +226,7 @@ class UpcJwxtAuthenticator internal constructor(
         try {
             // 1. 请求教务 /sso.jsp，观测 HSTS 并提取校方 CAS 地址与原始 service 参数
             val entryResponse = try {
-                session.request("GET", UpcJwxtAuthEndpoints.SSO_URL)
+                session.request("GET", UpcJwxtAuthEndpoints.SSO_URL, initialJwxtEntry = true)
             } catch (invalidated: JwxtAttemptInvalidated) {
                 throw invalidated
             } catch (failure: UpcAuthTransportException) {
@@ -631,6 +632,7 @@ class UpcJwxtAuthenticator internal constructor(
         var current = startUrl
         var hstsObserved = initialHstsObserved
         var sawLoginToXk = false
+        var visitedSelector = false
 
         for (hop in 0 until UpcJwxtAuthEndpoints.MAX_HANDOFF_HOPS) {
             if (!isCurrent(attemptEpoch)) throw JwxtAttemptInvalidated()
@@ -672,6 +674,17 @@ class UpcJwxtAuthenticator internal constructor(
                     response.status,
                     operation = operation,
                 )
+                if (next.encodedPath == UpcJwxtAuthEndpoints.ENTRY_SELECT_PATH &&
+                    (!sawLoginToXk || visitedSelector)
+                ) {
+                    return fail(
+                        UpcJwxtAuthFailure.PROTOCOL_ERROR,
+                        DiagnosticPhase.BUSINESS_CALLBACK,
+                        DiagnosticDetail.BUSINESS_CALLBACK_REJECTED,
+                        response.status,
+                        operation = operation,
+                    )
+                }
                 if (next.encodedPath == UpcJwxtAuthEndpoints.LOGIN_TO_XK_PATH) {
                     sawLoginToXk = true
                 }
@@ -698,7 +711,8 @@ class UpcJwxtAuthenticator internal constructor(
                 )
             }
 
-            if (current.encodedPath != UpcJwxtAuthEndpoints.MAIN_PATH || !sawLoginToXk) {
+            val isSelector = current.encodedPath == UpcJwxtAuthEndpoints.ENTRY_SELECT_PATH
+            if (!sawLoginToXk || (!isSelector && current.encodedPath != UpcJwxtAuthEndpoints.MAIN_PATH)) {
                 return fail(
                     UpcJwxtAuthFailure.PROTOCOL_ERROR,
                     DiagnosticPhase.BUSINESS_SESSION,
@@ -717,6 +731,13 @@ class UpcJwxtAuthenticator internal constructor(
                     response.status,
                     operation = operation,
                 )
+            }
+
+            // 选课季的中间页只说明会话已跳转。忽略所有页面链接，仍用固定首页核验。
+            if (isSelector) {
+                visitedSelector = true
+                current = UpcJwxtAuthEndpoints.MAIN_URL.toHttpUrl()
+                continue
             }
 
             recordUpcAuthDiagnostic(
@@ -821,6 +842,7 @@ class UpcJwxtAuthenticator internal constructor(
                 else -> DiagnosticReason.HTTP
             },
             passwordSubmitted = passwordSubmitted,
+            transport = failure.transport,
         )
         return UpcJwxtAuthResult.Failure(reason)
     }
@@ -1023,8 +1045,9 @@ internal fun validateAndNormalizeJwxtHandoffTarget(
             if (resolved.queryParameterNames.any { it !in setOf("method", "ticket1") }) return null
             if (resolved.queryParameterNames.any { resolved.queryParameterValues(it).size != 1 }) return null
         }
+        UpcJwxtAuthEndpoints.ENTRY_SELECT_PATH,
         UpcJwxtAuthEndpoints.MAIN_PATH -> {
-            if (resolved.querySize != 0) return null
+            if (resolved.encodedQuery != null) return null
         }
         else -> return null
     }

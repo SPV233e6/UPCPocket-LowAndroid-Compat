@@ -52,11 +52,12 @@ object UpcJwxtAuthEndpoints {
     const val SSO_PATH = "/sso.jsp"
     const val SSO_URL = "$BASE$SSO_PATH"
     const val LOGIN_TO_XK_PATH = "/jsxsd/xk/LoginToXk"
+    internal const val ENTRY_SELECT_PATH = "/jsxsd/framework/xsrkxz.htmlx"
     const val MAIN_PATH = "/jsxsd/framework/xsMainV.htmlx"
     const val MAIN_URL = "$BASE$MAIN_PATH"
     const val PROFILE_PATH = "/jsxsd/grxx/xsxx"
     const val INTERACTION_URL = SSO_URL
-    internal const val MAX_HANDOFF_HOPS = 6
+    internal const val MAX_HANDOFF_HOPS = 8
 }
 
 /** 固定教务认证失败语义；不携带上游正文、账号、密码、学号或票据。 */

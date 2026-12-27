@@ -39,6 +39,36 @@ import org.junit.Test
 
 class UpcAuthTransportTest {
     @Test
+    fun onlyInitialReadOnlyJwxtEntryUsesShorterBudget() {
+        val request = UpcAuthHttpRequest(
+            "GET", UpcJwxtAuthEndpoints.SSO_URL, collectTransportDiagnostics = true, initialJwxtEntry = true,
+        )
+        LoopbackTlsFixture(listOf(UNREACHABLE_LOOPBACK, SERVER_LOOPBACK)).use { fixture ->
+            fixture.server.enqueue(MockResponse().setBody("entry"))
+            val result = OkHttpUpcAuthTransport(fixture.client, recoverConnectionRoutes = true).execute(request)
+            assertEquals(2, result.transport?.connectAttemptCount)
+            assertEquals(1, fixture.server.requestCount)
+            assertEquals(listOf(TimeUnit.SECONDS.toNanos(20)), fixture.callTimeouts)
+        }
+        LoopbackTlsFixture(callTimeoutMillis = 2000).use { fixture ->
+            fixture.server.enqueue(MockResponse().setBody("entry"))
+            OkHttpUpcAuthTransport(fixture.client, recoverConnectionRoutes = true).execute(request)
+            assertEquals(listOf(TimeUnit.SECONDS.toNanos(2)), fixture.callTimeouts)
+        }
+        for (other in listOf(
+            request.copy(initialJwxtEntry = false),
+            request.copy(url = request.url + "?ticket=ST-synthetic"),
+            request.copy(method = "POST", body = "test"),
+        )) {
+            LoopbackTlsFixture().use { fixture ->
+                fixture.server.enqueue(MockResponse().setBody("not an entry"))
+                OkHttpUpcAuthTransport(fixture.client, recoverConnectionRoutes = true).execute(other)
+                assertEquals(listOf(TimeUnit.SECONDS.toNanos(30)), fixture.callTimeouts)
+            }
+        }
+    }
+
+    @Test
     fun optedInConnectionFailureCanTryAnotherAddressBeforeSendingHttp() {
         val requests = listOf(
             UpcAuthHttpRequest("GET", "https://jwxt.upc.edu.cn/sso.jsp"),

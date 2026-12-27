@@ -385,7 +385,7 @@ class UpcShiguangAuthenticator internal constructor(
         operation: DiagnosticOperation,
         bindingSource: DiagnosticBindingSource,
     ): UpcShiguangAuthResult {
-        establishBusinessSession(session, callback, operation, bindingSource)
+        val matchedRelay = establishBusinessSession(session, callback, operation, bindingSource, expectedLogin)
         val list = session.request("GET", UpcShiguangAuthEndpoints.LIST_URL, phase = DiagnosticPhase.BUSINESS_SESSION)
         checkBusinessStatus(list, DiagnosticPhase.BUSINESS_SESSION)
         if (!ACTIVITY_CONTAINER.containsMatchIn(list.text())) {
@@ -415,7 +415,7 @@ class UpcShiguangAuthenticator internal constructor(
             DiagnosticPhase.PERSONAL_VERIFY)
         checkBusinessStatus(report, DiagnosticPhase.PERSONAL_VERIFY)
         val verified = try {
-            verifyShiguangIdentity(report.text(), expectedLogin)
+            verifyShiguangIdentity(report.text(), expectedLogin, matchedRelay)
         } catch (failure: ShiguangAuthException) {
             recordUpcAuthDiagnostic(
                 operation, DiagnosticModule.SHIGUANG,
@@ -454,7 +454,8 @@ class UpcShiguangAuthenticator internal constructor(
         callback: HttpUrl,
         operation: DiagnosticOperation,
         bindingSource: DiagnosticBindingSource,
-    ) {
+        expectedLogin: String,
+    ): Boolean {
         recordUpcAuthDiagnostic(
             operation, DiagnosticModule.SHIGUANG,
             action = DiagnosticAction.AUTH_STAGE, result = DiagnosticResult.PENDING,
@@ -462,26 +463,65 @@ class UpcShiguangAuthenticator internal constructor(
             callbackState = DiagnosticCallbackState.ACCEPTED, bindingSource = bindingSource,
         )
         var current = callback
-        repeat(6) {
+        var matchedRelay = false
+        var recoveries = 0
+        // Fresh tickets only. Never submit the password again or reuse cookies from an abandoned handoff.
+        val consumed = mutableSetOf(callback.queryParameter("ticket"))
+        suspend fun recover(): HttpUrl {
+            if (recoveries >= 3 || bindingSource != DiagnosticBindingSource.PASSWORD) callbackRejected()
+            recoveries++
+            matchedRelay = false
+            session.discardBusinessCookies()
+            val renewed = session.request(
+                "GET", UpcShiguangAuthEndpoints.LOGIN_URL, phase = DiagnosticPhase.BUSINESS_CALLBACK,
+            )
+            if (renewed.status !in REDIRECTS) callbackRejected()
+            val target = upgradeShiguangTicketCallback(renewed.headers["location"]?.singleOrNull().orEmpty())
+                ?: callbackRejected()
+            if (!consumed.add(target.queryParameter("ticket"))) callbackRejected()
+            return target
+        }
+
+        repeat(16) {
             val response = session.request("GET", current.toString(), phase = DiagnosticPhase.BUSINESS_CALLBACK)
+            val relay = current.encodedPath == "/caslogin.jsp"
+            val secondStage = current.encodedPath == UpcShiguangAuthEndpoints.SECOND_STAGE
             if (response.status in REDIRECTS) {
-                current = resolveShiguangBusinessTarget(current, response.header("Location")
-                    ?: throw ShiguangAuthException(UpcShiguangAuthFailure.PROTOCOL_ERROR,
-                        DiagnosticPhase.BUSINESS_CALLBACK, DiagnosticDetail.BUSINESS_CALLBACK_REJECTED))
-                return@repeat
-            }
-            checkBusinessStatus(response, DiagnosticPhase.BUSINESS_CALLBACK)
-            val redirect = PC_REDIRECT.findAll(response.text()).toList()
-            if (redirect.size > 1) throw ShiguangAuthException(UpcShiguangAuthFailure.PROTOCOL_ERROR,
-                DiagnosticPhase.BUSINESS_CALLBACK, DiagnosticDetail.BUSINESS_CALLBACK_REJECTED)
-            if (redirect.isNotEmpty()) {
-                current = resolveShiguangBusinessTarget(current, redirect.single().groupValues[1].replace("&amp;", "&"))
-                if (current.encodedPath != UpcShiguangAuthEndpoints.SECOND_STAGE) {
-                    throw ShiguangAuthException(UpcShiguangAuthFailure.PROTOCOL_ERROR,
-                        DiagnosticPhase.BUSINESS_CALLBACK, DiagnosticDetail.BUSINESS_CALLBACK_REJECTED)
+                val location = response.headers["location"]?.singleOrNull() ?: callbackRejected()
+                current = if (isShiguangCasReturn(location) || isBareShiguangRelay(current, location)) {
+                    recover()
+                } else {
+                    resolveShiguangBusinessTarget(current, location)
                 }
                 return@repeat
             }
+            checkBusinessStatus(response, DiagnosticPhase.BUSINESS_CALLBACK)
+            val html = response.text()
+            val redirects = PC_REDIRECT.findAll(html).take(2).toList()
+            if (redirects.size > 1) callbackRejected()
+            if (redirects.isNotEmpty()) {
+                val target = resolveShiguangBusinessTarget(current, redirects.single().groupValues[1].replace("&amp;", "&"))
+                if (relay != (target.encodedPath == UpcShiguangAuthEndpoints.SECOND_STAGE)) callbackRejected()
+                if (relay) {
+                    val numbers = RELAY_STUDENT.findAll(html).take(2).map { it.groupValues[2] }.toList()
+                    if (numbers.size > 1) callbackRejected()
+                    val student = numbers.singleOrNull()
+                    if (student != null && student != expectedLogin) {
+                        throw ShiguangAuthException(
+                            UpcShiguangAuthFailure.IDENTITY_MISMATCH,
+                            DiagnosticPhase.PERSONAL_VERIFY, DiagnosticDetail.PERSONAL_IDENTITY_MISMATCH,
+                        )
+                    }
+                    matchedRelay = student != null
+                }
+                current = target
+                return@repeat
+            }
+            if (secondStage) {
+                current = recover()
+                return@repeat
+            }
+            if (html.isBlank()) callbackRejected()
             recordUpcAuthDiagnostic(
                 operation, DiagnosticModule.SHIGUANG,
                 action = DiagnosticAction.AUTH_STAGE, result = DiagnosticResult.OK,
@@ -490,10 +530,9 @@ class UpcShiguangAuthenticator internal constructor(
                 httpStatus = response.status, callbackState = DiagnosticCallbackState.CONSUMED,
                 bindingSource = bindingSource,
             )
-            return
+            return matchedRelay
         }
-        throw ShiguangAuthException(UpcShiguangAuthFailure.PROTOCOL_ERROR,
-            DiagnosticPhase.BUSINESS_CALLBACK, DiagnosticDetail.BUSINESS_CALLBACK_REJECTED)
+        callbackRejected()
     }
 
     private fun shiguangPasswordFormRejection(
@@ -541,28 +580,58 @@ private fun rejectAmbiguousPath(raw: String) {
     ) protocolError()
 }
 
+private val RELAY_STUDENT = Regex("""\b(?:var|let|const)\s+stuNo\s*=\s*(["'])([A-Za-z0-9_-]{1,64})\1\s*;""")
+
+private fun callbackRejected(): Nothing =
+    protocolError(DiagnosticPhase.BUSINESS_CALLBACK, DiagnosticDetail.BUSINESS_CALLBACK_REJECTED)
+
+private fun isShiguangCasReturn(raw: String): Boolean {
+    val uri = runCatching { URI(raw) }.getOrNull() ?: return false
+    if (uri.scheme !in setOf("http", "https") || uri.rawAuthority != UpcShiguangAuthEndpoints.CAS_HOST ||
+        uri.rawPath != "/cas/login" || uri.rawFragment != null
+    ) return false
+    val url = raw.toHttpUrlOrNull() ?: return false
+    return url.querySize == 1 && url.queryParameter("service") == UpcShiguangAuthEndpoints.SERVICE
+}
+
+private fun isBareShiguangRelay(base: HttpUrl, raw: String): Boolean {
+    if (raw !in setOf("/caslogin.jsp", "caslogin.jsp", UpcShiguangAuthEndpoints.SERVICE,
+            UpcShiguangAuthEndpoints.BASE + "/caslogin.jsp")) return false
+    return base.resolve(raw)?.encodedPath == "/caslogin.jsp"
+}
+
 private fun resolveShiguangBusinessTarget(base: HttpUrl, raw: String): HttpUrl {
-    rejectAmbiguousPath(raw)
-    val uri = runCatching { URI(raw) }.getOrNull() ?: protocolError()
-    if (uri.rawUserInfo != null || uri.port != -1) protocolError()
-    val url = base.resolve(raw) ?: protocolError()
+    try {
+        rejectAmbiguousPath(raw)
+    } catch (_: ShiguangAuthException) {
+        callbackRejected()
+    }
+    val uri = runCatching { URI(raw) }.getOrNull() ?: callbackRejected()
+    if (uri.rawUserInfo != null || uri.port != -1 ||
+        (uri.rawAuthority != null && uri.rawAuthority != UpcShiguangAuthEndpoints.HOST)
+    ) callbackRejected()
+    val url = base.resolve(raw) ?: callbackRejected()
     if (url.scheme !in setOf("http", "https") || url.host != UpcShiguangAuthEndpoints.HOST ||
         url.username.isNotEmpty() || url.password.isNotEmpty() || url.fragment != null ||
         url.encodedPath !in setOf(UpcShiguangAuthEndpoints.SECOND_STAGE,
             UpcShiguangAuthEndpoints.LIST_PATH, "/", "/index.jsp", "/web/index.html")
-    ) protocolError()
+    ) callbackRejected()
     if (url.encodedPath == UpcShiguangAuthEndpoints.SECOND_STAGE) {
-        if (url.querySize != 1 || url.queryParameterNames != setOf("userName") ||
-            url.queryParameter("userName").isNullOrBlank() ||
-            url.queryParameter("userName")!!.length > 4096) protocolError()
-    } else if (url.querySize != 0) protocolError()
+        if (url.querySize != 1 || url.queryParameterName(0) !in setOf("userName", "ticket")) callbackRejected()
+        val value = url.queryParameterValue(0)
+        if (value.isNullOrBlank() || value.length > 4096 || value.any { it <= ' ' || it == '\u007f' }) callbackRejected()
+    } else if (url.encodedQuery != null) callbackRejected()
     return url.newBuilder().scheme("https").port(443).build()
 }
 
-internal fun verifyShiguangIdentity(body: String, expectedLogin: String): Boolean {
+internal fun verifyShiguangIdentity(body: String, expectedLogin: String, matchedRelay: Boolean = false): Boolean {
     val root = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: protocolError()
+    if ("sessionOutFlag" in root) {
+        val flag = (root["sessionOutFlag"] as? JsonPrimitive)?.contentOrNull
+        if (!flag.equals("false", ignoreCase = true) && flag != "0") return false
+    }
     val rows = root["gridModel"] as? JsonArray ?: return false
-    if (rows.isEmpty()) return false
+    if (rows.isEmpty()) return matchedRelay
     var complete = true
     var populated = false
     rows.forEach { element ->
@@ -714,6 +783,10 @@ private class ShiguangAuthSession(
             if (cookies.size < 64 && cookie.expiresAt > now) cookies += cookie
         }
         return response
+    }
+
+    fun discardBusinessCookies() {
+        cookies.removeAll { it.domain == UpcShiguangAuthEndpoints.HOST }
     }
 
     fun businessCookies(): List<UpcShiguangCookie> = cookies.asSequence()

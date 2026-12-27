@@ -20,6 +20,7 @@ internal data class UpcAuthHttpRequest(
     val headers: Map<String, String> = emptyMap(),
     val body: String? = null,
     val collectTransportDiagnostics: Boolean = false,
+    val initialJwxtEntry: Boolean = false,
 ) {
     override fun toString(): String = "UpcAuthHttpRequest([REDACTED])"
 }
@@ -70,11 +71,11 @@ internal class OkHttpUpcAuthTransport(
     private val recoverConnectionRoutes: Boolean = false,
 ) : UpcAuthTransport {
 
-    // Only the public initial card entry may recover a failed connection route.
-    // Ticket/code callbacks and password submissions keep the original single-call policy.
-    private val cardEntryClient by lazy {
+    // Only the initial, fixed card/JWXT GET uses the shorter connection budget.
+    // Connection recovery for JWXT still blocks HTTP replay once a request is sent.
+    private val entryClient by lazy {
         val budgetMillis = client.callTimeoutMillis.takeIf { it > 0 }
-            ?.coerceAtMost(CARD_ENTRY_CALL_TIMEOUT_MILLIS) ?: CARD_ENTRY_CALL_TIMEOUT_MILLIS
+            ?.coerceAtMost(ENTRY_CALL_TIMEOUT_MILLIS) ?: ENTRY_CALL_TIMEOUT_MILLIS
         client.newBuilder()
             .followRedirects(false)
             .followSslRedirects(false)
@@ -83,7 +84,7 @@ internal class OkHttpUpcAuthTransport(
             .build()
     }
     private val observedClient by lazy { client.withAuthTransportTrace() }
-    private val observedCardEntryClient by lazy { cardEntryClient.withAuthTransportTrace() }
+    private val observedEntryClient by lazy { entryClient.withAuthTransportTrace() }
 
     override fun execute(request: UpcAuthHttpRequest): UpcAuthHttpResponse {
         val trace = if (request.collectTransportDiagnostics) runCatching { AuthTransportTrace() }.getOrNull() else null
@@ -103,12 +104,14 @@ internal class OkHttpUpcAuthTransport(
                 builder.method(request.method, null)
             }
             if (trace != null) builder.tag(AuthTransportTrace::class.java, trace)
-            val recover = recoverCardEntry && request.method == "GET" &&
-                request.body == null && request.url == CardAuthOrigins.ENTRY
-            val baseClient = if (recover) cardEntryClient else client
+            val recover = request.method == "GET" && request.body == null && (
+                (recoverCardEntry && request.url == CardAuthOrigins.ENTRY) ||
+                    (recoverConnectionRoutes && request.initialJwxtEntry && request.url == UpcJwxtAuthEndpoints.SSO_URL)
+                )
+            val baseClient = if (recover) entryClient else client
             // A failure to install an observer drops observation, never a request.
             val requestClient = if (trace == null) baseClient else runCatching {
-                if (recover) observedCardEntryClient else observedClient
+                if (recover) observedEntryClient else observedClient
             }.getOrDefault(baseClient)
             val singleCallClient = if (recoverConnectionRoutes) requestClient.forSingleUnreplayedRequest() else requestClient
             val result = singleCallClient.newCall(builder.build()).execute().use { response ->
@@ -176,7 +179,7 @@ internal class OkHttpUpcAuthTransport(
 
     private companion object {
         const val MAX_BYTES = 1024L * 1024L
-        const val CARD_ENTRY_CALL_TIMEOUT_MILLIS = 20_000
+        const val ENTRY_CALL_TIMEOUT_MILLIS = 20_000
         const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"

@@ -250,16 +250,101 @@ class UpcShiguangAuthenticatorTest {
         assertFailure(UpcShiguangAuthFailure.PROTOCOL_ERROR, auth(successful(listBody = form)).authenticate(accountId, 4))
     }
 
-    @Test fun `second stage accepts only fixed path with one userName and upgrades observed HTTP redirects`() = runTest {
+    @Test fun `second stage accepts only fixed path with one supported parameter and upgrades observed HTTP redirects`() = runTest {
         val transport = successful(secondStage = "/sysmng/login!loginByUserNoForCas.action?userName=synthetic-user")
         assertTrue(auth(transport).authenticate(accountId, 4) is UpcShiguangAuthResult.Success)
         assertTrue(transport.requests.all { it.url.startsWith("https://") })
         listOf("https://evil.invalid/sysmng/login!loginByUserNoForCas.action?userName=x",
             "/sysmng/login!loginByUserNoForCas.action?userName=x&userName=y",
+            "/sysmng/login!loginByUserNoForCas.action?ticket=x&userName=y",
+            "/sysmng/login!loginByUserNoForCas.action?ticket=x&ticket=y",
+            "/sysmng/login!loginByUserNoForCas.action?ticket=",
+            "/sysmng/login!loginByUserNoForCas.action?ticket=%0d%0a",
             "/sysmng/../sysmng/login!loginByUserNoForCas.action?userName=x",
             "https://dekt.upc.edu.cn:443/sysmng/login!loginByUserNoForCas.action?userName=x",
             "/actvMngAjax/actvMngFront!goEnrollInForWeb.action?activityId=x").forEach {
             assertFailure(UpcShiguangAuthFailure.PROTOCOL_ERROR, auth(successful(secondStage = it)).authenticate(accountId, 4))
+        }
+    }
+
+    @Test fun emptyReportRequiresAnAuthenticatedMatchingRelayAndALiveSession() = runTest {
+        val stage = UpcShiguangAuthEndpoints.SECOND_STAGE + "?ticket=sample"
+        suspend fun read(body: String, student: String = "synthetic-user"): UpcShiguangAuthResult =
+            auth(successful(body, secondStage = stage, relayStudent = student)).authenticate(accountId, 4)
+        assertTrue((read("""{"gridModel":[]}""") as UpcShiguangAuthResult.Success).identityVerified)
+        for (body in listOf(
+            """{"sessionOutFlag":true,"gridModel":[]}""",
+            """{"sessionOutFlag":"true","gridModel":[{"stuNo":"synthetic-user"}]}""",
+            """{"gridModel":[{}]}""",
+            """{}""",
+        )) {
+            assertFalse((read(body) as UpcShiguangAuthResult.Success).identityVerified)
+        }
+        assertFailure(UpcShiguangAuthFailure.IDENTITY_MISMATCH, read("""{"gridModel":[]}""", "another"))
+        assertFailure(UpcShiguangAuthFailure.IDENTITY_MISMATCH, read("""{"gridModel":[{"stuNo":"another"}]}"""))
+    }
+
+    private fun interruptedHandoff(
+        interruption: UpcAuthHttpResponse,
+        attempts: Int = 1,
+        freshTicket: Boolean = true,
+        stage: Boolean = false,
+    ): ShiguangFakeTransport {
+        var loginReads = 0
+        var failures = 0
+        val normal = successful(secondStage = UpcShiguangAuthEndpoints.SECOND_STAGE + "?ticket=sample")
+        return fake { request ->
+            val login = request.url == UpcShiguangAuthEndpoints.LOGIN_URL && request.method == "GET"
+            val target = if (stage) UpcShiguangAuthEndpoints.SECOND_STAGE else "/caslogin.jsp?ticket="
+            when {
+                login && ++loginReads > 1 -> {
+                    assertTrue(request.headers["Cookie"].orEmpty().contains("CAS_SECRET"))
+                    val next = if (freshTicket) callback + "-$loginReads" else callback
+                    response(302, headers = mapOf("location" to listOf(next)))
+                }
+                request.url.contains(target) && ++failures <= attempts -> interruption
+                else -> normal.execute(request)
+            }
+        }
+    }
+
+    @Test fun handoffMayRecoverWithFreshTicketButNeverRepeatsCredentials() = runTest {
+        for (interruption in listOf(
+            response(302, headers = mapOf("location" to listOf(UpcShiguangAuthEndpoints.LOGIN_URL.replace("https:", "http:")))),
+            response(302, headers = mapOf("location" to listOf("/caslogin.jsp"))),
+            response(200, "<script>alert('session expired')</script>"),
+        )) {
+            val transport = interruptedHandoff(interruption, stage = interruption.status == 200)
+            assertTrue((auth(transport).authenticate(accountId, 4) as UpcShiguangAuthResult.Success).identityVerified)
+            assertEquals(1, transport.requests.count { it.url == UpcShiguangAuthEndpoints.LOGIN_URL && it.method == "POST" })
+            assertEquals(2, transport.requests.count { it.url == UpcShiguangAuthEndpoints.LOGIN_URL && it.method == "GET" })
+            assertTrue(transport.requests.all { it.url.startsWith("https://") })
+            assertEquals(1, transport.requests.count { it.url == UpcShiguangAuthEndpoints.REPORT_URL })
+        }
+    }
+
+    @Test fun repeatedReturnTerminatesAndRefusesAlreadyConsumedTickets() = runTest {
+        for (fresh in listOf(false, true)) {
+            val transport = interruptedHandoff(
+                response(302, headers = mapOf("location" to listOf(UpcShiguangAuthEndpoints.LOGIN_URL))),
+                attempts = 50, freshTicket = fresh,
+            )
+            assertFailure(UpcShiguangAuthFailure.PROTOCOL_ERROR, auth(transport).authenticate(accountId, 4))
+            assertEquals(1, transport.requests.count { it.method == "POST" })
+            assertEquals(if (fresh) 4 else 1, transport.requests.count { it.url.contains("/caslogin.jsp?ticket=") })
+            assertFalse(transport.requests.any { it.url == UpcShiguangAuthEndpoints.REPORT_URL })
+        }
+    }
+
+    @Test fun invalidCasRedirectsStopWithoutRecovery() = runTest {
+        val login = UpcShiguangAuthEndpoints.LOGIN_URL
+        for (location in listOf(
+            login + "&other=1", login + "#fragment", login.replace("cas.upc.edu.cn", "example.invalid"),
+            login.replace("cas.upc.edu.cn", "cas.upc.edu.cn:443"), login.replace("caslogin.jsp", "other.jsp"),
+        )) {
+            val transport = interruptedHandoff(response(302, headers = mapOf("location" to listOf(location))))
+            assertFailure(UpcShiguangAuthFailure.PROTOCOL_ERROR, auth(transport).authenticate(accountId, 4))
+            assertEquals(3, transport.requests.size)
         }
     }
 
@@ -412,6 +497,7 @@ class UpcShiguangAuthenticatorTest {
         secondStage: String? = null,
         loginPage: String = form,
         loginStatus: Int = 200,
+        relayStudent: String? = null,
     ) = fake { request ->
         when {
             request.url == UpcShiguangAuthEndpoints.LOGIN_URL && request.method == "GET" -> response(loginStatus, loginPage,
@@ -419,7 +505,10 @@ class UpcShiguangAuthenticatorTest {
             request.url == UpcShiguangAuthEndpoints.LOGIN_URL && request.method == "POST" -> response(302,
                 headers = mapOf("location" to listOf(callback)))
             request.url.contains("/caslogin.jsp?ticket=") -> response(200,
-                secondStage?.let { "<script>var pcRedirectUrl = '$it';</script>" } ?: "<html>ready</html>",
+                secondStage?.let { stage ->
+                    val relay = relayStudent?.let { "var stuNo = '$it';" }.orEmpty()
+                    "<script>$relay var pcRedirectUrl = '$stage';</script>"
+                } ?: "<html>ready</html>",
                 if (sessionCookie) mapOf("set-cookie" to listOf("SESSION=synthetic-business-secret; Path=/; Secure; HttpOnly")) else emptyMap())
             request.url.contains(UpcShiguangAuthEndpoints.SECOND_STAGE) -> response(302, headers = mapOf("location" to listOf("http://dekt.upc.edu.cn/web/index.html")))
             request.url.endsWith("/web/index.html") -> response(200, "<html>ready</html>")

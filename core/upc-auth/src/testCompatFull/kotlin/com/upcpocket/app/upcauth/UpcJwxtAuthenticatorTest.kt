@@ -10,6 +10,8 @@ import com.upcpocket.app.account.api.SchoolAccountId
 import com.upcpocket.app.platform.diagnostics.DiagnosticEvent
 import com.upcpocket.app.platform.diagnostics.DiagnosticModule
 import com.upcpocket.app.platform.diagnostics.DiagnosticSink
+import com.upcpocket.app.platform.diagnostics.DiagnosticTransportSnapshot
+import com.upcpocket.app.platform.diagnostics.DiagnosticTransportStage
 import com.upcpocket.app.platform.diagnostics.Diagnostics
 import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.test.runTest
@@ -128,8 +130,82 @@ class UpcJwxtAuthenticatorTest {
         assertFalse(success.cookies.joinToString { it.toString() }.contains("jwxt-session-secret"))
         assertFalse(success.toString().contains("jwxt-session-secret"))
         assertEquals(1, transport.posts)
+        assertTrue(transport.requests.first().initialJwxtEntry)
+        assertTrue(transport.requests.first().collectTransportDiagnostics)
+        assertTrue(transport.requests.drop(1).none { it.initialJwxtEntry || it.collectTransportDiagnostics })
         assertTrue(events.isNotEmpty())
         assertTrue(events.all { it.module == DiagnosticModule.JWXT })
+    }
+
+    @Test
+    fun entryTimeoutKeepsOnlyTransportCountersAndDoesNotPost() = runTest {
+        val events = mutableListOf<DiagnosticEvent>()
+        Diagnostics.install(object : DiagnosticSink {
+            override fun record(event: DiagnosticEvent) { events += event }
+        })
+        val snapshot = DiagnosticTransportSnapshot(
+            stage = DiagnosticTransportStage.CONNECT, totalMs = 1500L,
+            dnsQueryCount = 1, connectAttemptCount = 2,
+        )
+        val transport = FakeJwxtTransport { request ->
+            assertTrue(request.initialJwxtEntry && request.collectTransportDiagnostics)
+            throw UpcAuthTransportException(UpcAuthTransportFailure.TIMEOUT, snapshot)
+        }
+        val result = authenticator(transport).authenticate(accountId, 3)
+        assertTrue(result is UpcJwxtAuthResult.Failure)
+        assertEquals(0, transport.posts)
+        assertEquals(snapshot, events.last().transport)
+    }
+
+    @Test
+    fun temporarySelectorUsesOnlyFixedHomePageAfterLogin() = runTest {
+        val result = withSelector("""<a href="/jsxsd/xsxk/">进入选课</a><a href="/unknown">进入首页</a>""")
+        assertTrue(result.first is UpcJwxtAuthResult.Success)
+        assertEquals(UpcJwxtAuthEndpoints.MAIN_URL, result.second.requests.last().url)
+        assertEquals(1, result.second.posts)
+    }
+
+    @Test
+    fun selectorRejectsQueryEmptyPageAndCasRedirect() = runTest {
+        val cases = listOf(
+            "" to "   ",
+            "?from=1" to "入口选择",
+            "?" to "入口选择",
+            "#frag" to "入口选择",
+            "" to """<script>location.href="https://cas.upc.edu.cn/cas/login";</script>""",
+        )
+        for ((suffix, html) in cases) {
+            val (result, transport) = withSelector(html, suffix)
+            assertTrue(result is UpcJwxtAuthResult.Failure)
+            assertFalse(transport.requests.any { it.url == UpcJwxtAuthEndpoints.MAIN_URL })
+            assertEquals(1, transport.posts)
+        }
+    }
+
+    private suspend fun withSelector(
+        html: String,
+        suffix: String = "",
+    ): Pair<UpcJwxtAuthResult, FakeJwxtTransport> {
+        val cas = "https://cas.upc.edu.cn/cas/login?service=https%3A%2F%2Fjwxt.upc.edu.cn%2Fsso.jsp"
+        val entry = UpcJwxtAuthEndpoints.BASE + UpcJwxtAuthEndpoints.ENTRY_SELECT_PATH
+        val login = UpcJwxtAuthEndpoints.BASE + UpcJwxtAuthEndpoints.LOGIN_TO_XK_PATH + "?method=jwxt&ticket1=sample"
+        val callback = UpcJwxtAuthEndpoints.SSO_URL + "?ticket=ST-test-only"
+        val transport = FakeJwxtTransport { request ->
+            when (request.url) {
+                UpcJwxtAuthEndpoints.SSO_URL -> response(200, body = """<script>location.href="$cas";</script>""")
+                cas -> if (request.method == "POST") response(302, mapOf("Location" to listOf(callback)))
+                    else response(200, body = casFormHtml(cas))
+                callback -> response(302, mapOf("Location" to listOf(login)))
+                login -> response(302, mapOf(
+                    "Location" to listOf(entry + suffix),
+                    "Set-Cookie" to listOf("JSESSIONID=fixture; Path=/jsxsd; HttpOnly"),
+                ))
+                entry -> response(200, body = html)
+                UpcJwxtAuthEndpoints.MAIN_URL -> response(200, body = "<html>首页</html>")
+                else -> error("Unexpected link from selector")
+            }
+        }
+        return authenticator(transport).authenticate(accountId, 3) to transport
     }
 
     @Test
