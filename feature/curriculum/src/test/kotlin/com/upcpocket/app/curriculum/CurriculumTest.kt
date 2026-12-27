@@ -6,6 +6,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +26,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -133,6 +137,61 @@ class CurriculumTest {
         composeRule.onNodeWithText("示例待核课程 · 1 学分").assertDoesNotExist()
         composeRule.onNodeWithText("未归类 / 待核对（1 门）›").performClick()
         composeRule.onNodeWithText("示例待核课程 · 1 学分").assertExists()
+    }
+
+    @Test
+    fun progressReviewManualAssignmentSavesAndUpdatesPersistedFlow() {
+        val repo = CurriculumRepository(assetReader())
+        val (collegeId, major) = kotlinx.coroutines.runBlocking {
+            repo.loadIndex().cohorts.first { it.cohort == "2024" }.colleges
+                .firstNotNullOf { entry ->
+                    repo.loadCollegeShard("2024/${entry.collegeId}.json").majors
+                        .firstOrNull { it.majorName.contains("化学化工类") && it.programType == "本研一体" }
+                        ?.let { entry.collegeId to it }
+                }
+        }
+        val target = CurriculumTarget("2024", collegeId, major.majorId)
+        val sample = CurriculumGrade("MGMT001", "管理学基础", java.math.BigDecimal("2"), null, CurriculumGradeOutcome.PASSED)
+        val assignments = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Map<String, String>>>(emptyMap())
+        val saved = mutableListOf<Triple<String, String, String?>>()
+        val links = CurriculumProgressLinks(
+            kotlinx.coroutines.flow.MutableStateFlow(target),
+            {},
+            { CurriculumGradeCache.Ready(listOf(sample), false) },
+            { null },
+            manualAssignments = assignments,
+            saveManualAssignment = { t, courseKey, moduleKey ->
+                saved += Triple(courseKey, t.majorId, moduleKey)
+                val next = assignments.value.toMutableMap()
+                val bucket = next[t.progressStorageKey()].orEmpty().toMutableMap()
+                if (moduleKey == null) bucket.remove(courseKey) else bucket[courseKey] = moduleKey
+                if (bucket.isEmpty()) next.remove(t.progressStorageKey()) else next[t.progressStorageKey()] = bucket
+                assignments.value = next
+            },
+        )
+        val presenter = CurriculumProgressPresenter(repo, links)
+        composeRule.setContent {
+            MaterialTheme {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    presenter.SummaryContent(target, CurriculumGradeCache.Ready(listOf(sample), false), {}, false)
+                }
+            }
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("未归类 / 待核对（1 门）›").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("未归类 / 待核对（1 门）›").performScrollTo().performClick()
+        composeRule.onNodeWithText("手动归类").performScrollTo().performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasText("本科阶段必修课程") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNode(hasText("本科阶段必修课程") and hasClickAction()).performScrollTo().performClick()
+        composeRule.waitUntil(5_000) { saved.isNotEmpty() }
+        composeRule.runOnIdle {
+            assertEquals(1, saved.size)
+            assertEquals("under_required", saved.single().third)
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("已手动归类（1 门）⌄").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test
@@ -293,7 +352,15 @@ class CurriculumTest {
 
         val sourceById = index.sources.associateBy { it.sourceId }
         for (source in index.sources) {
-            assertTrue("Invalid PDF URL: ${source.officialUrl}", isAllowedUpcHttpsUrl(source.officialUrl))
+            if (source.officialUrl != null) {
+                assertTrue("Invalid PDF URL: ${source.officialUrl}", isAllowedUpcHttpsUrl(source.officialUrl))
+                assertEquals(64, source.pdfSha256.length)
+            } else {
+                assertFalse(
+                    "Supplemental source ${source.sourceId} without officialUrl must declare sourceEdition",
+                    source.sourceEdition.isNullOrBlank(),
+                )
+            }
             if (source.sourceId == "2023_official") {
                 assertFalse(source.sourceEdition.isNullOrBlank())
                 assertEquals(754, source.pageCount)
@@ -301,7 +368,6 @@ class CurriculumTest {
             source.sourcePageUrl?.let { pageUrl ->
                 assertTrue("Invalid sourcePageUrl: $pageUrl", isAllowedUpcHttpsUrl(pageUrl))
             }
-            assertEquals(64, source.pdfSha256.length)
             assertTrue(source.pageCount >= 1)
         }
 
@@ -328,8 +394,12 @@ class CurriculumTest {
                         "Out-of-bounds pdfPage=${major.startPdfPage} for ${major.majorId} (max ${src.pageCount})",
                         major.startPdfPage in 1..src.pageCount,
                     )
-                    val jumpUrl = requireNotNull(buildOfficialPdfPageUrl(src, major.startPdfPage))
-                    assertTrue(jumpUrl.endsWith("#page=${major.startPdfPage}"))
+                    if (src.officialUrl != null) {
+                        val jumpUrl = requireNotNull(buildOfficialPdfPageUrl(src, major.startPdfPage))
+                        assertTrue(jumpUrl.endsWith("#page=${major.startPdfPage}"))
+                    } else {
+                        assertEquals(null, buildOfficialPdfPageUrl(src, major.startPdfPage))
+                    }
 
                     for (stat in major.nonAdditiveStats) {
                         assertFalse("nonAdditiveStat must not be includedInTotal", stat.includedInTotal)
@@ -361,7 +431,7 @@ class CurriculumTest {
                 }
             }
         }
-        assertEquals(247, loadedAll.count { it.first != "2023" })
+        assertEquals(248, loadedAll.count { it.first != "2023" })
         assertEquals(69, loadedAll.count { it.first == "2023" })
         val petroleum2023 = loadedAll.first { (cohort, major, _) -> cohort == "2023" && major.majorName == "石油工程" }.second
         assertEquals("172", petroleum2023.graduationMinCredits)
@@ -466,6 +536,17 @@ class CurriculumTest {
 
         val (mse2026Major, _) = findMajor("2026", "材料科学与工程", "普通本科")
         assertEquals("verified", mse2026Major.verificationStatus)
+        val (eim2025Major, eim2025Detail) = findMajor("2025", "电子信息材料", "普通本科")
+        assertEquals("verified", eim2025Major.verificationStatus)
+        assertEquals("080421T", eim2025Major.majorCode)
+        assertEquals("166", eim2025Major.graduationMinCredits)
+        assertEquals(85, eim2025Major.courseCount)
+        val eim2025Courses = eim2025Detail.courseGroups.flatMap { it.courses }
+        assertEquals(10, eim2025Courses.count { it.isCore })
+        assertTrue(eim2025Courses.any { it.courseCode == "SEM234311020" && it.semesters == listOf("3") })
+        val eimAiDesign = eim2025Courses.single { it.courseCode == "MAT602011020" }
+        assertTrue(catalog.resolveName(eimAiDesign.courseCode, eimAiDesign.nameOverride, eimAiDesign.englishNameOverride).first.contains("人工智能+"))
+        assertEquals(6, calculateCurriculumProgress(eim2025Major, eim2025Detail, catalog, ge2025, null, emptyList()).categories.size)
         val (ocean2026Major, _) = findMajor("2026", "测绘工程", "普通本科")
         assertEquals("verified", ocean2026Major.verificationStatus)
     }

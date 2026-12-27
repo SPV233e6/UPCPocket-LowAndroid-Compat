@@ -69,10 +69,18 @@ private const val RELEASES_URL = CompatReleaseLinks.releases
 
 /** 关于页唯一的手动更新入口；自动提示由 AppNav 中唯一的全局宿主按场景门控。 */
 @Composable
-fun UpdateSection() {
+fun UpdateSection(
+    onFeedback: ((message: String, actionLabel: String?, onAction: (() -> Unit)?) -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+
+    fun toast(message: String) {
+        if (onFeedback != null) onFeedback(message, null, null)
+        else Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+
     if (UpdateSources.debugTestSource() == null) {
-        val uriHandler = LocalUriHandler.current
-        val context = LocalContext.current
         GlassCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("兼容版更新", style = MaterialTheme.typography.bodyLarge)
@@ -82,13 +90,13 @@ fun UpdateSection() {
                 )
                 CampusTextButton(onClick = {
                     runCatching { uriHandler.openUri(RELEASES_URL) }.onFailure {
-                        Toast.makeText(context, "无法打开发布页。", Toast.LENGTH_SHORT).show()
+                        toast("无法打开发布页。")
                     }
                 }) { Text("打开兼容版发布页") }
                 CompatReleaseLinks.forVersion(BuildConfig.VERSION_NAME)?.let { links ->
                     CampusTextButton(onClick = {
                         runCatching { uriHandler.openUri(links.apk) }.onFailure {
-                            Toast.makeText(context, "无法打开下载链接，请查看发布页。", Toast.LENGTH_SHORT).show()
+                            toast("无法打开下载链接，请查看发布页。")
                         }
                     }) { Text("浏览器下载当前版本 APK") }
                     CampusTextButton(onClick = {
@@ -98,12 +106,12 @@ fun UpdateSection() {
                             true
                         }.getOrDefault(false)
                         if (!copied || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                            Toast.makeText(context, if (copied) "下载链接已复制。" else "复制失败。", Toast.LENGTH_SHORT).show()
+                            toast(if (copied) "下载链接已复制。" else "复制失败。")
                         }
                     }) { Text("复制当前版本 APK 链接") }
                     CampusTextButton(onClick = {
                         runCatching { uriHandler.openUri(links.checksums) }.onFailure {
-                            Toast.makeText(context, "无法打开校验文件，请查看发布页。", Toast.LENGTH_SHORT).show()
+                            toast("无法打开校验文件，请查看发布页。")
                         }
                     }) { Text("查看当前版本 SHA256SUMS.txt") }
                 }
@@ -113,13 +121,6 @@ fun UpdateSection() {
     }
     val controller = AppGraph.updates
     val state by controller.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
-
-    fun toast(message: String) {
-        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-    }
-
     fun onCheckOrView() {
         if (state.available != null) controller.openDialog() else controller.checkNow()
     }
@@ -173,7 +174,7 @@ fun UpdateSection() {
             }
 
             state.installation?.takeIf { it.canCancel }?.let {
-                CancelInstallationButton(controller, it, Modifier.padding(start = 8.dp, bottom = 4.dp))
+                CancelInstallationButton(controller, it, Modifier.padding(start = 8.dp, bottom = 4.dp), onFeedback = onFeedback)
             }
 
             HorizontalDivider(
@@ -498,6 +499,7 @@ private fun CancelInstallationButton(
     installation: UpdateInstallation,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    onFeedback: ((message: String, actionLabel: String?, onAction: (() -> Unit)?) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -517,7 +519,11 @@ private fun CancelInstallationButton(
                         } catch (_: Exception) {
                             false
                         }
-                        if (!cancelled) Toast.makeText(context, "请查看当前安装状态。", Toast.LENGTH_SHORT).show()
+                        if (!cancelled) {
+                            val msg = "请查看当前安装状态。"
+                            if (onFeedback != null) onFeedback(msg, null, null)
+                            else Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        }
                     } finally {
                         cancelling = false
                     }

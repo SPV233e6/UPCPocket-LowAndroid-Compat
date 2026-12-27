@@ -15,12 +15,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,10 +33,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.upcpocket.app.ui.components.EmptyStateCard
 import com.upcpocket.app.ui.components.GlassCard
 import com.upcpocket.app.ui.components.HorizontalMetricBar
 import com.upcpocket.app.ui.components.MetricTile
+import com.upcpocket.app.ui.components.SectionHeader
+import com.upcpocket.app.ui.components.StatusPill
 import com.upcpocket.app.ui.components.campusTabPaneItems
 import com.upcpocket.app.ui.components.campusTabBodyTop
 import com.upcpocket.app.ui.components.campusTabViewport
@@ -114,6 +119,9 @@ internal fun ShiguangScreenContent(
                 title = { Text(if (state.selected != null) "活动详情" else "石光") },
                 navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } },
                 actions = {
+                    if (service.supportsInteractiveLogin && state.accountAvailable && state.selected == null) {
+                        ShiguangInteractiveLoginAction(state, service::openInteractiveLogin)
+                    }
                     IconButton(
                         enabled = state.accountAvailable && !state.busy && state.interactiveAttempt == null,
                         onClick = { scope.launch { service.refresh() } },
@@ -186,7 +194,10 @@ private fun BrowseContent(
     val paneMotion = rememberCampusTabPaneMotion(state.tab.ordinal, tabInput)
     val isMine = state.tab == ShiguangTab.MINE
     val page = if (isMine) state.participations else state.activities
-    val visibleActivities = if (!isMine && page != null) page.visibleActivities(activityFilter, hideEnded) else emptyList()
+    val now = remember(page, hideEnded, activityFilter) { java.time.Clock.systemUTC().instant() }
+    val filterResult = if (!isMine && page != null) page.filterActivities(activityFilter, hideEnded, now) else null
+    val visibleActivities = filterResult?.visible.orEmpty()
+    val hiddenEndedCount = filterResult?.hiddenEndedCount ?: 0
     val hasPreviousResults = if (isMine) state.participations != null || state.summary != null else state.activities != null
     val scroll = if (isMine) mineScroll else activitiesScroll
     val inputEnabled = !state.busy && state.interactiveAttempt == null
@@ -204,18 +215,10 @@ private fun BrowseContent(
         modifier = modifier.campusTabViewport(
             paneMotion,
             retentionKey = (state.accountEpoch to state.identityVerified).takeIf { state.accountAvailable },
-        ) { scroll.campusTabBodyTop(headerItemCount = 2) },
-        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) { scroll.campusTabBodyTop(headerItemCount = 1) },
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item(key = "header") {
-            PageHeader(
-                title = if (isMine) "我的第二课堂" else "校园活动",
-                state = state,
-                supportsInteractiveLogin = service.supportsInteractiveLogin,
-                onInteractiveLogin = service::openInteractiveLogin,
-            )
-        }
         item(key = "tabs") {
             com.upcpocket.app.ui.components.CampusSegmentedTabs(
                 tabs = listOf("活动", "我的"),
@@ -225,8 +228,9 @@ private fun BrowseContent(
                     scope.launch { service.selectTab(target) }
                 },
                 enabled = inputEnabled,
-                tabStyle = true,
+                tabStyle = false,
                 input = tabInput,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         with(campusTabPaneItems(paneMotion)) {
@@ -245,12 +249,20 @@ private fun BrowseContent(
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         enabled = inputEnabled,
+                        shape = RoundedCornerShape(14.dp),
                         label = { Text("搜索活动") },
                         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                         trailingIcon = {
-                            if (keyword.isNotEmpty()) {
-                                IconButton(onClick = { onKeywordChange("") }, enabled = inputEnabled) {
-                                    Icon(Icons.Outlined.Close, contentDescription = "清空搜索")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (keyword.isNotEmpty()) {
+                                    IconButton(onClick = { onKeywordChange("") }, enabled = inputEnabled) {
+                                        Icon(Icons.Outlined.Close, contentDescription = "清空搜索")
+                                    }
+                                }
+                                if (keyword.trim() != state.keyword) {
+                                    IconButton(onClick = submitSearch, enabled = inputEnabled) {
+                                        Icon(Icons.Outlined.Search, contentDescription = "执行搜索")
+                                    }
                                 }
                             }
                         },
@@ -273,21 +285,36 @@ private fun BrowseContent(
                     item(key = "modules-summary") { ModuleSummaryCard(summary) }
                 }
                 item(key = "participations-heading") {
-                    Text("参与记录", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    SectionHeader(title = "参与记录", modifier = Modifier.padding(top = 4.dp))
                 }
             }
 
             if (page != null && !isMine) {
                 item(key = "applied-search", contentType = "status") {
-                    Text(
-                        if (keyword.trim() != state.keyword) {
-                            "当前仍显示已查询结果 · 搜索后更新"
-                        } else {
-                            "第 ${page.page} 页 · 本页筛选"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            when {
+                                keyword.trim() != state.keyword -> "当前仍显示已查询结果 · 搜索后更新"
+                                hideEnded && hiddenEndedCount > 0 -> "第 ${page.page} 页 · 显示 ${visibleActivities.size} 项 · 已筛除 $hiddenEndedCount 项已结束"
+                                visibleActivities.size != page.items.size -> "第 ${page.page} 页 · 显示 ${visibleActivities.size} / ${page.items.size} 项"
+                                else -> "第 ${page.page} 页 · 共 ${visibleActivities.size} 项"
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (state.keyword.isNotBlank()) {
+                            StatusPill(
+                                text = state.keyword,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -298,7 +325,27 @@ private fun BrowseContent(
                         EmptyState(if (state.keyword.isBlank()) "暂无活动" else "没有匹配的活动")
                     }
                     !isMine && visibleActivities.isEmpty() -> item(key = "filtered-empty", contentType = "empty") {
-                        EmptyState("本页没有符合筛选的活动")
+                        val allEndedOnPage = hideEnded && hiddenEndedCount > 0 && filterResult?.kindMatchedCount == hiddenEndedCount
+                        FilteredEmptyCard(
+                            title = if (allEndedOnPage) "本页 $hiddenEndedCount 项活动均已结束" else "本页没有符合分类的活动",
+                            subtitle = if (allEndedOnPage) "已自动隐藏已结束活动，可临时查看或翻看其他页。" else null,
+                            primaryLabel = if (allEndedOnPage) "显示已结束" else "查看全部",
+                            onPrimary = {
+                                if (allEndedOnPage) onHideEndedChange(false) else onActivityFilterChange(ShiguangActivityFilter.ALL)
+                            },
+                            secondaryLabel = if (allEndedOnPage && page.nextPage != null) "查看下一页" else null,
+                            onSecondary = if (allEndedOnPage && page.nextPage != null) {
+                                {
+                                    scope.launch {
+                                        scroll.scrollToItem(0)
+                                        service.activities(state.keyword, page.page + 1)
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                            enabled = inputEnabled,
+                        )
                     }
                 }
                 items(
@@ -309,6 +356,7 @@ private fun BrowseContent(
                     ActivityCard(
                         activity = activity,
                         enabled = inputEnabled,
+                        isEnded = !isMine && !hideEnded && activity.hasExplicitlyEnded(now),
                         onClick = { scope.launch { service.detail(activity) } },
                     )
                 }
@@ -316,6 +364,12 @@ private fun BrowseContent(
                     Pagination(
                         page = page,
                         busy = !inputEnabled,
+                        filterHint = when {
+                            isMine || !hideEnded -> null
+                            hiddenEndedCount > 0 -> "本页已筛除 $hiddenEndedCount 项已结束"
+                            (page.totalPages ?: 0) > 1 -> "目录分页 · 已隐藏当前页已结束"
+                            else -> null
+                        },
                         onPrevious = {
                             scope.launch {
                                 scroll.scrollToItem(0)
@@ -341,22 +395,36 @@ private fun BrowseContent(
 
 @Composable
 private fun AccountRequiredContent(modifier: Modifier, onOpenAccountSettings: () -> Unit) {
-    Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    Box(
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = CircleShape) {
-            Icon(Icons.Outlined.School, contentDescription = null, modifier = Modifier.padding(18.dp).size(32.dp),
-                tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        GlassCard(Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = CircleShape) {
+                    Icon(
+                        Icons.Outlined.School,
+                        contentDescription = null,
+                        modifier = Modifier.padding(16.dp).size(30.dp),
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+                Text("石光第二课堂", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "保存学校账号后可只读查看活动目录与个人参与记录。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                com.upcpocket.app.ui.components.CampusButton(
+                    onClick = onOpenAccountSettings,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("学校账号") }
+            }
         }
-        Spacer(Modifier.height(20.dp))
-        Text("石光", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(6.dp))
-        Text("保存学校账号后查看活动与参与记录", style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(20.dp))
-        com.upcpocket.app.ui.components.CampusButton(onClick = onOpenAccountSettings, modifier = Modifier.heightIn(min = 48.dp)) { Text("学校账号") }
     }
 }
 
@@ -378,27 +446,6 @@ private fun ActivityFilters(
         com.upcpocket.app.ui.components.CampusFilterChip(selected == ShiguangActivityFilter.CAMPUS, { onSelected(ShiguangActivityFilter.CAMPUS) }, enabled = enabled, label = { Text("校园活动") })
         com.upcpocket.app.ui.components.CampusFilterChip(selected == ShiguangActivityFilter.SOCIAL_PRACTICE, { onSelected(ShiguangActivityFilter.SOCIAL_PRACTICE) }, enabled = enabled, label = { Text("社会实践") })
         com.upcpocket.app.ui.components.CampusFilterChip(hideEnded, { onHideEndedChange(!hideEnded) }, enabled = enabled, label = { Text("隐藏已结束") })
-    }
-}
-
-@Composable
-private fun PageHeader(
-    title: String,
-    state: ShiguangState,
-    supportsInteractiveLogin: Boolean,
-    onInteractiveLogin: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        }
-        if (supportsInteractiveLogin) {
-            ShiguangInteractiveLoginAction(state, onInteractiveLogin)
-        }
     }
 }
 
@@ -437,46 +484,107 @@ private fun FailureCard(reason: ShiguangFailure, showingPreviousResults: Boolean
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ActivityCard(activity: ShiguangActivity, enabled: Boolean, onClick: () -> Unit) {
+private fun ActivityCard(
+    activity: ShiguangActivity,
+    enabled: Boolean,
+    isEnded: Boolean = false,
+    onClick: () -> Unit,
+) {
     val category = activity.fields.firstValue("活动分类", "活动标签", "分类")
-    val eventTime = activity.fields.firstValue("活动时间")
+    val eventTime = activity.fields.firstValue("活动时间", "起止时间", "活动起止时间")
+        ?: activity.fields.firstValue("报名截止时间")?.let { "报名截止 $it" }
     val place = activity.fields.firstValue("活动地点", "地点")
+    val hours = activity.fields.firstValue("学时")
+    val credits = activity.fields.firstValue("学分")
+    val organizer = activity.fields.firstValue("归属组织", "活动院系")
+    val isPractice = activity.kind == ShiguangKind.SOCIAL_PRACTICE
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
         enabled = enabled,
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                activity.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ActivityTag(if (activity.kind == ShiguangKind.SOCIAL_PRACTICE) "社会实践" else "校园活动", emphasized = true)
-                category?.let { ActivityTag(it) }
-                activity.fields.firstValue("学时")?.let { ActivityTag("学时 $it") }
-                activity.fields.firstValue("学分")?.let { ActivityTag("学分 $it") }
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    activity.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp).size(18.dp),
+                )
             }
-            eventTime?.let { MetadataRow(Icons.Outlined.Event, it) }
-            place?.let { MetadataRow(Icons.Outlined.LocationOn, it) }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                StatusPill(
+                    text = if (isPractice) "社会实践" else "校园活动",
+                    containerColor = if (isPractice) {
+                        MaterialTheme.colorScheme.tertiaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
+                    contentColor = if (isPractice) {
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                )
+                category?.let {
+                    StatusPill(
+                        text = it,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+                hours?.let {
+                    ActivityMetricChip("学时 $it")
+                }
+                credits?.let {
+                    ActivityMetricChip("学分 $it")
+                }
+                if (isEnded) {
+                    StatusPill(
+                        text = "已结束",
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (eventTime != null || place != null || organizer != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    eventTime?.let { MetadataRow(Icons.Outlined.Event, it) }
+                    place?.let { MetadataRow(Icons.Outlined.LocationOn, it) }
+                    if (eventTime == null && place == null) {
+                        organizer?.let { MetadataRow(Icons.Outlined.School, it) }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun ActivityTag(value: String, emphasized: Boolean = false) {
+private fun ActivityMetricChip(value: String) {
     Surface(
-        shape = CircleShape,
-        color = if (emphasized) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
     ) {
         Text(
             value,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = if (emphasized) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -485,10 +593,20 @@ private fun ActivityTag(value: String, emphasized: Boolean = false) {
 
 @Composable
 private fun MetadataRow(icon: ImageVector, value: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-        Icon(icon, contentDescription = null, modifier = Modifier.padding(top = 2.dp).size(18.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier.padding(top = 1.dp).size(15.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -499,7 +617,13 @@ private fun TotalHoursCard(summary: ShiguangSummary) {
         if (creditValues.isEmpty()) null else creditValues.fold(BigDecimal.ZERO) { acc, v -> acc + v }
     }
     GlassCard(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                "第二课堂总览",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -507,16 +631,18 @@ private fun TotalHoursCard(summary: ShiguangSummary) {
                 MetricTile(
                     label = "累计学时",
                     value = "${summary.totalHours.display()} 学时",
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.48f),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.weight(1f),
+                    nested = true,
                 )
                 MetricTile(
                     label = "累计学分",
                     value = "${totalCredits.display()} 学分",
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.48f),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.weight(1f),
+                    nested = true,
                 )
             }
         }
@@ -565,12 +691,63 @@ private fun ModuleSummaryCard(summary: ShiguangSummary) {
 
 @Composable
 private fun EmptyState(message: String) {
+    EmptyStateCard(title = message, icon = Icons.Outlined.Event)
+}
+
+@Composable
+private fun FilteredEmptyCard(
+    title: String,
+    subtitle: String?,
+    primaryLabel: String,
+    onPrimary: () -> Unit,
+    secondaryLabel: String?,
+    onSecondary: (() -> Unit)?,
+    enabled: Boolean,
+) {
     GlassCard(modifier = Modifier.fillMaxWidth()) {
-        Text(message, modifier = Modifier.padding(horizontal = 18.dp, vertical = 24.dp),
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                Icons.Outlined.Event,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(28.dp),
+            )
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            subtitle?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.upcpocket.app.ui.components.CampusTextButton(
+                    onClick = onPrimary,
+                    enabled = enabled,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(primaryLabel) }
+                if (secondaryLabel != null && onSecondary != null) {
+                    com.upcpocket.app.ui.components.CampusButton(
+                        onClick = onSecondary,
+                        enabled = enabled,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(secondaryLabel) }
+                }
+            }
+        }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DetailContent(
     state: ShiguangState,
@@ -580,56 +757,305 @@ internal fun DetailContent(
     onOpenAccountSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val fields = state.detail?.fields ?: state.selected?.fields.orEmpty()
-    val timePlaceKeys = setOf("活动时间", "结束时间", "活动地点", "地点")
+    val mergedFields = remember(state.selected, state.detail) {
+        mergeShiguangDetailFields(state.selected, state.detail)
+    }
+    val formatted = remember(state.detail?.description) {
+        parseShiguangDetailDescription(state.detail?.description)
+    }
+    val timePlaceKeys = setOf("活动时间", "起止时间", "活动起止时间", "结束时间", "活动结束时间", "活动地点", "地点")
     val signupKeys = setOf("报名时间", "报名截止时间")
-    val organizationKeys = setOf("归属组织", "活动院系", "活动年级", "组织形式", "培养目标", "能力指标", "活动标签", "活动分类")
-    val timePlace = fields.filterKeys { it in timePlaceKeys }
-    val signup = fields.filterKeys { it in signupKeys }
-    val organization = fields.filterKeys { it in organizationKeys }
-    val other = fields.filterKeys { it !in timePlaceKeys && it !in signupKeys && it !in organizationKeys }
+    val organizationKeys = setOf("归属组织", "活动院系", "活动年级", "组织形式", "培养目标", "能力指标", "活动标签", "活动分类", "分类")
+    val heroMetricKeys = setOf("学时", "学分")
+    val timePlace = mergedFields.filterKeys { it in timePlaceKeys }
+    val signup = mergedFields.filterKeys { it in signupKeys }
+    val organization = mergedFields.filterKeys { it in organizationKeys }
+    val other = mergedFields.filterKeys {
+        it !in timePlaceKeys && it !in signupKeys && it !in organizationKeys && it !in heroMetricKeys
+    }
+    val selectedKind = state.selected?.kind
+    val isPractice = selectedKind == ShiguangKind.SOCIAL_PRACTICE
+    val category = mergedFields.firstValue("活动分类", "活动标签", "分类")
+    val hours = mergedFields.firstValue("学时")
+    val credits = mergedFields.firstValue("学分")
+    val isEnded = remember(state.selected, mergedFields) {
+        state.selected?.copy(fields = mergedFields)?.hasExplicitlyEnded() == true
+    }
+    val showInlineAuthAction = supportsInteractiveLogin && (
+        state.interactionRequired ||
+            state.error == ShiguangFailure.AUTH_REQUIRED ||
+            state.error == ShiguangFailure.IDENTITY_UNVERIFIED
+        )
 
     LazyColumn(
         state = scroll,
         modifier = modifier,
-        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "title") {
-            Text(state.detail?.title ?: state.selected?.title.orEmpty(), style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold)
-        }
-        if (supportsInteractiveLogin) {
-            item(key = "interactive-login") {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    ShiguangInteractiveLoginAction(state, onInteractiveLogin)
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        state.detail?.title ?: state.selected?.title.orEmpty(),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (selectedKind != null || category != null || isEnded) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            selectedKind?.let {
+                                StatusPill(
+                                    text = if (isPractice) "社会实践" else "校园活动",
+                                    containerColor = if (isPractice) {
+                                        MaterialTheme.colorScheme.tertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    },
+                                    contentColor = if (isPractice) {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    },
+                                )
+                            }
+                            category?.let {
+                                StatusPill(
+                                    text = it,
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                            if (isEnded) {
+                                StatusPill(
+                                    text = "已结束",
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    if (hours != null || credits != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            hours?.let {
+                                MetricTile(
+                                    label = "学时",
+                                    value = it,
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.weight(1f),
+                                    nested = true,
+                                )
+                            }
+                            credits?.let {
+                                MetricTile(
+                                    label = "学分",
+                                    value = it,
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.weight(1f),
+                                    nested = true,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
         if (state.busy) item(key = "loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         state.error?.let { reason -> item(key = "error") { FailureCard(reason, state.detail != null, onOpenAccountSettings) } }
-        if (timePlace.isNotEmpty()) item(key = "time-place") { DetailGroup("时间与地点", timePlace) }
-        if (signup.isNotEmpty()) item(key = "signup") { DetailGroup("报名时间", signup) }
+        if (showInlineAuthAction) {
+            item(key = "auth-action") {
+                com.upcpocket.app.ui.components.CampusPanel(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            if (state.interactionRequired) "完成网页验证后可继续查看该活动详情。" else "当前会话需要重新验证。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ShiguangInteractiveLoginAction(state, onInteractiveLogin)
+                    }
+                }
+            }
+        }
+        if (formatted.quota != null || signup.isNotEmpty()) {
+            item(key = "signup-quota") { DetailQuotaSignupCard(formatted.quota, signup) }
+        }
+        if (timePlace.isNotEmpty()) item(key = "time-place") { DetailGroup("时间与地点", timePlace, useTimePlaceIcons = true) }
         if (organization.isNotEmpty()) item(key = "organization") { DetailGroup("组织与对象", organization) }
         if (other.isNotEmpty()) item(key = "other") { DetailGroup("活动信息", other) }
-        state.detail?.description?.takeIf(String::isNotBlank)?.let { description ->
+        formatted.body?.let { description ->
             item(key = "description") { DetailDescription(description) }
         }
-        if (fields.isEmpty() && !state.busy && state.error == null) item(key = "empty") { EmptyState("暂无活动详情") }
+        if (mergedFields.isEmpty() && formatted.quota == null && formatted.body.isNullOrBlank() && !state.busy && state.error == null) {
+            item(key = "empty") { EmptyState("暂无活动详情") }
+        }
     }
 }
 
 @Composable
-private fun DetailGroup(title: String, fields: Map<String, String>) {
+private fun DetailQuotaSignupCard(quota: ShiguangQuotaInfo?, signup: Map<String, String>) {
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary)
-            fields.forEach { (label, value) ->
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(value, style = MaterialTheme.typography.bodyLarge)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "报名与名额",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                quota?.reviewNote?.let { note ->
+                    StatusPill(
+                        text = note,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
                 }
+            }
+            if (quota != null) {
+                if (quota.total != null && quota.total > 0 && quota.signedUp != null) {
+                    HorizontalMetricBar(
+                        label = "报名名额",
+                        valueText = "已报名 ${quota.signedUp} / ${quota.total} 人",
+                        fraction = (quota.signedUp.toFloat() / quota.total.toFloat()).coerceIn(0f, 1f),
+                        subtitle = quota.remaining?.let { if (it == 0) "名额已满" else "仅余 $it 名额" },
+                    )
+                    if (quota.extraNotes.isNotEmpty()) {
+                        Text(
+                            quota.extraNotes.joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    val parts = buildList {
+                        quota.total?.let { add("总名额 $it 人") }
+                        quota.signedUp?.let { add("已报名 $it 人") }
+                        quota.remaining?.let { add(if (it == 0) "名额已满" else "仅余 $it 名额") }
+                        addAll(quota.extraNotes)
+                    }
+                    if (parts.isNotEmpty()) {
+                        Text(
+                            parts.joinToString(" · "),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+            if (quota != null && signup.isNotEmpty()) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            }
+            if (signup.isNotEmpty()) {
+                DetailFieldRows(signup, useTimePlaceIcons = false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailGroup(title: String, fields: Map<String, String>, useTimePlaceIcons: Boolean = false) {
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            DetailFieldRows(fields, useTimePlaceIcons = useTimePlaceIcons)
+        }
+    }
+}
+
+@Composable
+private fun DetailFieldRows(fields: Map<String, String>, useTimePlaceIcons: Boolean) {
+    val entries = fields.entries.toList()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        entries.forEachIndexed { index, (label, value) ->
+            val icon = if (useTimePlaceIcons) {
+                when (label) {
+                    "活动地点", "地点" -> Icons.Outlined.LocationOn
+                    else -> Icons.Outlined.Event
+                }
+            } else {
+                null
+            }
+            val compact = value.length <= 28 && !value.contains('\n')
+            if (compact) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    icon?.let {
+                        Icon(
+                            it,
+                            contentDescription = null,
+                            modifier = Modifier.padding(top = 2.dp).size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.width(84.dp),
+                    )
+                    Text(
+                        value,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        icon?.let {
+                            Icon(
+                                it,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        value,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            if (index < entries.lastIndex) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
             }
         }
     }
@@ -637,28 +1063,71 @@ private fun DetailGroup(title: String, fields: Map<String, String>) {
 
 @Composable
 private fun DetailDescription(description: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("活动介绍", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        Text(description, style = MaterialTheme.typography.bodyLarge)
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "活动介绍",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                description,
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }
 
 @Composable
-private fun Pagination(page: ShiguangPage, busy: Boolean, onPrevious: () -> Unit, onNext: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        com.upcpocket.app.ui.components.CampusTextButton(onClick = onPrevious, enabled = !busy && page.page > 1, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("上一页")
-        }
-        Text(
-            if (page.totalPages != null) "第 ${page.page} / ${page.totalPages} 页" else "第 ${page.page} 页",
-            style = MaterialTheme.typography.labelMedium,
-        )
-        com.upcpocket.app.ui.components.CampusTextButton(onClick = onNext, enabled = !busy && page.nextPage != null, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("下一页")
+private fun Pagination(
+    page: ShiguangPage,
+    busy: Boolean,
+    filterHint: String? = null,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+) {
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            com.upcpocket.app.ui.components.CampusTextButton(
+                onClick = onPrevious,
+                enabled = !busy && page.page > 1,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text("上一页")
+            }
+            Column(
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    if (page.totalPages != null) "第 ${page.page} / ${page.totalPages} 页" else "第 ${page.page} 页",
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                filterHint?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            com.upcpocket.app.ui.components.CampusTextButton(
+                onClick = onNext,
+                enabled = !busy && page.nextPage != null,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text("下一页")
+            }
         }
     }
 }

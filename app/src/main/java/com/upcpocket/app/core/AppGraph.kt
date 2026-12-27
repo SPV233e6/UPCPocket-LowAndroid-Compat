@@ -548,7 +548,30 @@ object AppGraph {
                     }
                 }
             },
+            builtInTermsProvider = { loadBuiltInTimetableTerms(appContext) },
+            onLocalCoursesChanged = { WidgetUpdates.requestTimetable(appContext) },
         )
+
+    private fun loadBuiltInTimetableTerms(context: Context): List<com.upcpocket.app.timetable.TimetableTerm> =
+        runCatching {
+            val calendar = com.upcpocket.app.ui.calendar.loadCalendar(context)
+            calendar.terms.mapNotNull { term ->
+                if (term.kind != "semester" && term.kind != "short_term") return@mapNotNull null
+                val termCode = when (term.id) {
+                    "first" -> "1"
+                    "second" -> "2"
+                    "summer_term" -> "3"
+                    else -> return@mapNotNull null
+                }
+                com.upcpocket.app.timetable.TimetableTerm(
+                    year = calendar.academicYear,
+                    term = termCode,
+                    startDay = term.start,
+                    totalWeeks = term.weeks.coerceIn(1, 30),
+                    label = "${calendar.academicYear} ${term.title}",
+                )
+            }.takeIf { it.isNotEmpty() }
+        }.getOrNull() ?: com.upcpocket.app.timetable.UpcBuiltInTimetableTerms.DEFAULT
 
     private fun createShiguangPlugin(): ShiguangPlugin {
         val authenticator = UpcShiguangAuthenticator(account)
@@ -598,6 +621,10 @@ object AppGraph {
             target = uiPrefsStore.curriculumTarget,
             saveTarget = { uiPrefsStore.saveCurriculumTarget(it) },
             clearTarget = { uiPrefsStore.clearCurriculumTarget() },
+            manualAssignments = uiPrefsStore.curriculumManualAssignments,
+            saveManualAssignment = { target, courseKey, moduleKey ->
+                uiPrefsStore.setCurriculumManualAssignment(target, courseKey, moduleKey)
+            },
             grades = { curriculumGradeCache(account, activePlugins.capability(GradesCapabilities.read)) },
             gradesRoute = { activePlugins.capability(GradesCapabilities.read)?.let { GradesPlugin.ROUTE } },
         ))

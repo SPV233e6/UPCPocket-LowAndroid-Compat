@@ -1,6 +1,5 @@
 package com.upcpocket.app.ui.about
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +16,10 @@ import androidx.compose.material3.Icon
 import com.upcpocket.app.ui.components.GlassIconButton as IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import com.upcpocket.app.ui.components.GlassSnackbarHost
 import com.upcpocket.app.ui.components.GlassSurface as Surface
 import com.upcpocket.app.ui.components.GlassSwitch as Switch
 import androidx.compose.material3.Text
@@ -61,13 +64,23 @@ fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val rootView = LocalView.current
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     val diagnosticState by AppGraph.diagnosticSettings.state.collectAsState()
     var exporting by remember { mutableStateOf(false) }
 
-
-    fun toast(message: String) {
-        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    fun showFeedback(message: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = actionLabel,
+                duration = if (actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) onAction?.invoke()
+        }
     }
+
+    fun toast(message: String) = showFeedback(message)
 
     fun exportDiagnostics() {
         if (exporting) return
@@ -110,6 +123,7 @@ fun AboutScreen(onBack: () -> Unit) {
 
     Scaffold(
         containerColor = com.upcpocket.app.ui.theme.appScaffoldContainerColor(),
+        snackbarHost = { GlassSnackbarHost(snackbarHostState) },
         topBar = {
             com.upcpocket.app.ui.components.CampusTopAppBar(
                 title = { Text("关于") },
@@ -167,26 +181,26 @@ fun AboutScreen(onBack: () -> Unit) {
                 title = "更新",
                 modifier = Modifier.padding(top = 14.dp, bottom = 2.dp),
             )
-            UpdateSection()
+            UpdateSection(onFeedback = ::showFeedback)
 
-            CommunitySupportSection()
+            CommunitySupportSection(onFeedback = ::showFeedback)
 
             AboutCard("使用指南") {
                 Bullet("小石子：设置 → 学校账号中配置模型。当前兼容版暂未接入小石子的个人成绩查询，可直接在“成绩与学分”中查看。")
                 Bullet("学校账号：首页右上角设置 → 学校账号，填写账号、密码并保存；返回课表后点击右上角刷新。保存不代表验证通过。")
-                Bullet("课表：点击学期或周次切换，点击课程查看详情；右上角刷新重新读取，需验证码时点击“学校登录”。")
+                Bullet("课表：右上角可添加自建课程，无需登录。学校课程请点刷新同步，需验证码时点“学校登录”。")
                 Bullet("校园卡：首页点击“查询余额”；未设置账号时先保存学校账号。唐岛湾电量需选楼号、填房间，再点“查询”。")
                 Bullet("空闲教室：会记住上次校区；切换校区、日期或上午/下午/晚上会自动查询，自选节次后点“查询”。图书馆：登录后按馆区、房间、座位和时间逐步选择，提交后核对“我的预约”。")
                 Bullet("桌面组件：设置 → 桌面组件，先在应用内查询，再添加对应组件；点击刷新更新，失败时留意上次成功时间。")
             }
 
             AboutCard("现在能用") {
-                Bullet("课表：查看学期、教学周、周网格与今日课程；已查询的周可离线查看。")
+                Bullet("课表：查看或编辑自建课程，查看已缓存的学校课程。遇到时间冲突，可保留两门或调整自建课程。")
                 Bullet("校园卡：查看余额与过渡余额；组件显示上次成功读取。")
                 Bullet("电量：唐岛湾与古镇口西区可按楼栋和房间查询。")
                 Bullet("空闲教室：按校区、日期、教学楼与节次筛选。")
                 Bullet("图书馆：查询、预约和取消座位；验证码时打开学校网页。")
-                Bullet("专注：番茄钟、记录、热力图与统计。")
+                Bullet("专注：番茄钟、记录、热力图与统计，删除记录后可撤销。")
                 Bullet("桌面组件：校园卡、电量、今日课表、今明课表与本周课表；今日课表默认 2×2、可拉到 4×2，今明课表默认 4×2，本周课表默认 4×4。")
             }
 
@@ -200,6 +214,7 @@ fun AboutScreen(onBack: () -> Unit) {
                     Bullet("换号、删号或改密后，旧登录会失效。")
                     Bullet("账号页禁止截图，避免密码出现在截图或录屏中。")
                     Bullet("课表按需查询单周；校园卡、电费和组件不做周期后台查询。")
+                    Bullet("自建课程保存在本机，切换或删除学校账号后仍会保留。")
                     Bullet("学校查询直接发往学校系统。小石子向所选模型服务商发送对话内容，开启“仅本机个人数据”可避免回传个人工具结果。")
                 }
             }
@@ -273,7 +288,7 @@ fun AboutScreen(onBack: () -> Unit) {
             GlassCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Bullet("验证码、网络或设备限制可能导致学校页面不可用。")
-                    Bullet("校园卡支持本人充值，付款在微信确认；课表不提供编辑、导出或提醒。")
+                    Bullet("校园卡支持本人充值，付款在微信确认。学校课程只读，自建课程可编辑。课表不提供导出或提醒。")
                 }
             }
 

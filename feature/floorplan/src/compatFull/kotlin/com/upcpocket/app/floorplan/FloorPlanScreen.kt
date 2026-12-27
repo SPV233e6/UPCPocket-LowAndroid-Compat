@@ -259,7 +259,7 @@ private fun FloorPlanScaffold(
         topBar = {
             CampusTopAppBar(
                 title = {
-                    Text("卓越楼平面图", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("古镇口教学楼平面图", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 navigationIcon = {
                     GlassIconButton(onClick = onBack) {
@@ -328,6 +328,7 @@ private fun FloorPlanControls(
                     label = { Text(option.label) },
                 )
             }
+            WeishiC2Placeholder()
         }
         FloorPlanChooserRow(label = "楼层") {
             catalog.sheetsFor(building).forEach { option ->

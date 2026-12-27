@@ -73,12 +73,12 @@ public class FloorPlanPlugin(context: Context) : Plugin, PluginUiContributor {
                 pluginId = pluginId,
                 surface = UiSurface.SERVICE_DIRECTORY,
                 order = 36,
-                title = "卓越楼平面图",
-                subtitle = "古镇口 · 离线楼层图",
+                title = "古镇口教学楼平面图",
+                subtitle = "卓越楼 A、B 区 · 离线楼层图",
                 icon = UiIcon.MAP,
                 route = ROUTE,
                 category = UiCategory.STUDY,
-                keywords = "卓越教学楼 卓越楼 古镇口 平面图 楼层 房号 教室 A233 B328 A B",
+                keywords = "古镇口教学楼 惟实楼 C2 卓越教学楼 卓越楼 古镇口 平面图 楼层 房号 教室 A233 B328 A B",
             ),
         )
     }
